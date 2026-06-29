@@ -1,6 +1,17 @@
 export const packageName = "storybook-addon-mimicry";
 
 export type {
+  LoadConfigOptions,
+  ResolvedMimicryConfig,
+  StoryMimicryConfig
+} from "./core/config.js";
+export {
+  defaultConfig,
+  loadConfig,
+  resolveConfigPath,
+  resolveThreshold
+} from "./core/config.js";
+export type {
   MimicryErrorCode,
   NormalizedMimicryError
 } from "./core/errors.js";
