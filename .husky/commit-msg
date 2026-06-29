@@ -1,0 +1,2 @@
+MESSAGE_FILE=$(realpath "$1")
+npm exec -- commitlint --edit "$MESSAGE_FILE"
