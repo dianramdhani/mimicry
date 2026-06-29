@@ -14,6 +14,33 @@ This package currently contains the task 1 scaffold from the implementation plan
 
 Core functionality such as registry, sync, compare, and addon UI will be added in later tasks.
 
+## Install
+
+```bash
+npm install -D storybook-addon-mimicry
+```
+
+## Storybook Setup
+
+Add the addon to `.storybook/main.ts`:
+
+```ts
+import type { StorybookConfig } from "@storybook/react-vite";
+
+const config: StorybookConfig = {
+  stories: ["../src/**/*.stories.@(ts|tsx|js|jsx|mjs)"],
+  addons: ["storybook-addon-mimicry"]
+};
+
+export default config;
+```
+
+Then provide your Figma token in `.env`:
+
+```env
+FIGMA_TOKEN=figd_xxxxxxxxxxxxxxxxx
+```
+
 ## Local development
 
 ```bash
