@@ -21,6 +21,8 @@ export {
   redactSecrets,
   toSafeMessage
 } from "./core/errors.js";
+export type { ParsedFigmaUrl } from "./core/parseFigmaUrl.js";
+export { normalizeNodeId, parseFigmaUrl } from "./core/parseFigmaUrl.js";
 export type {
   CompareAllResult,
   CompareResult,
