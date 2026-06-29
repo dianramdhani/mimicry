@@ -1,4 +1,5 @@
 dist
+dist-smoke
 node_modules
 .env
 coverage
