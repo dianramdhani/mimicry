@@ -1,5 +1,10 @@
 export const packageName = "storybook-addon-mimicry";
 
+export {
+  CacheService,
+  resolveSafeAssetPath,
+  sanitizeStoryId
+} from "./core/cache.js";
 export type {
   LoadConfigOptions,
   ResolvedMimicryConfig,
