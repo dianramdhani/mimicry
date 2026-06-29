@@ -25,6 +25,12 @@ export interface MimicryRegistry {
   stories: Record<string, StoryFigmaMapping>;
 }
 
+export interface LinkStoryInput {
+  storyId: string;
+  figmaUrl: string;
+  force?: boolean;
+}
+
 export interface CompareResult {
   storyId: string;
   status: "passed" | "failed" | "missing-cache" | "error";

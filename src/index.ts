@@ -23,6 +23,7 @@ export {
 } from "./core/errors.js";
 export type { ParsedFigmaUrl } from "./core/parseFigmaUrl.js";
 export { normalizeNodeId, parseFigmaUrl } from "./core/parseFigmaUrl.js";
+export { RegistryService } from "./core/registry.js";
 export type {
   CompareAllResult,
   CompareResult,
@@ -32,6 +33,7 @@ export type {
   DoctorResult,
   DoctorStoryCheck,
   ImageSize,
+  LinkStoryInput,
   MimicryConfig,
   MimicryRegistry,
   PanelState,
