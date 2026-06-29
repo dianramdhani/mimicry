@@ -1,6 +1,16 @@
 export const packageName = "storybook-addon-mimicry";
 
 export type {
+  MimicryErrorCode,
+  NormalizedMimicryError
+} from "./core/errors.js";
+export {
+  MimicryError,
+  normalizeError,
+  redactSecrets,
+  toSafeMessage
+} from "./core/errors.js";
+export type {
   CompareAllResult,
   CompareResult,
   ComparisonMode,
