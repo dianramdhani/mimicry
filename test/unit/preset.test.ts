@@ -43,6 +43,10 @@ describe("preset", () => {
       storybookVersion: 7
     });
 
+    expect(preset.addons).toEqual([
+      "storybook-addon-mimicry/manager",
+      "storybook-addon-mimicry/preview"
+    ]);
     expect(preset.features.buildStoriesJson).toBe(true);
     expect(preset.middleware.storybookVersion).toBe(7);
     const viteConfig = await preset.viteFinal({}, { storybookVersion: 7 });

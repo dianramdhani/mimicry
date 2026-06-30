@@ -217,7 +217,7 @@ export async function createMimicryPreset(
   const middleware = await registerMimicryMiddleware(options);
 
   return {
-    addons: [],
+    addons: [managerEntry, previewEntry],
     features: {
       buildStoriesJson: true
     },
