@@ -27,7 +27,7 @@ describe("preset", () => {
     expect(registration.projectRoot).toBe("/tmp/project");
     expect(registration.framework).toBe("vite");
     expect(registration.storybookVersion).toBe(8);
-    expect(registration.endpoints).toEqual([
+    expect(registration.routes).toEqual([
       { method: "GET", path: "/mimicry/status" },
       { method: "POST", path: "/mimicry/link" },
       { method: "POST", path: "/mimicry/sync" },
@@ -45,6 +45,11 @@ describe("preset", () => {
 
     expect(preset.features.buildStoriesJson).toBe(true);
     expect(preset.middleware.storybookVersion).toBe(7);
+    const viteConfig = await preset.viteFinal({}, { storybookVersion: 7 });
+    expect(viteConfig.mimicry).toMatchObject({
+      projectRoot: expect.any(String),
+      storybookVersion: 7
+    });
   });
 
   it("rejects unsupported Storybook versions", async () => {
@@ -53,5 +58,30 @@ describe("preset", () => {
         storybookVersion: 9 as 7 | 8
       })
     ).rejects.toThrow(/Unsupported Storybook version/);
+  });
+
+  it("applies middleware routes to a server adapter", async () => {
+    const registration = await registerMimicryMiddleware({
+      projectRoot: "/tmp/project"
+    });
+
+    const calls: Array<{ method: string; path: string; handler: unknown }> = [];
+    const server = {
+      use: () => undefined,
+      get(path: string, handler: unknown) {
+        calls.push({ method: "get", path, handler });
+      },
+      post(path: string, handler: unknown) {
+        calls.push({ method: "post", path, handler });
+      }
+    };
+
+    registration.apply(server);
+
+    expect(calls).toHaveLength(6);
+    expect(calls[0]).toMatchObject({
+      method: "get",
+      path: "/mimicry/status"
+    });
   });
 });
