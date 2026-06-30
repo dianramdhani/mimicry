@@ -28,6 +28,8 @@ export {
 } from "./core/errors.js";
 export type { FigmaClientOptions } from "./core/figma.js";
 export { FigmaClient } from "./core/figma.js";
+export type { ImageNormalizationResult } from "./core/imageNormalization.js";
+export { normalizeImageSize } from "./core/imageNormalization.js";
 export type { ParsedFigmaUrl } from "./core/parseFigmaUrl.js";
 export { normalizeNodeId, parseFigmaUrl } from "./core/parseFigmaUrl.js";
 export { RegistryService } from "./core/registry.js";
