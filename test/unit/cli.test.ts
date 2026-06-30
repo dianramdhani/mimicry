@@ -297,6 +297,68 @@ describe("CLI Foundation", () => {
     const code = await runCli(["sync"]);
     expect(code).toBe(2);
   });
+
+  it("compare --all returns 1 when a story is missing cache", async () => {
+    await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+
+    process.env.FIGMA_TOKEN = "test-token";
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/nodes?ids=1:2")) {
+          return new Response(
+            JSON.stringify({
+              nodes: {
+                "1:2": { document: { name: "Header / Main" } }
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/images/FILE_KEY")) {
+          return new Response(
+            JSON.stringify({
+              images: {
+                "1:2": "https://example.com/figma.png"
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }
+    );
+
+    const code = await runCli([
+      "compare",
+      "--all",
+      "--storybook-url",
+      "http://localhost:6010",
+      "--json"
+    ]);
+
+    expect(code).toBe(1);
+    const printed = JSON.parse(logSpy.mock.calls.at(-1)?.[0] as string);
+    expect(printed.ok).toBe(false);
+  });
+
+  it("compare --json emits only one JSON object on failure", async () => {
+    const code = await runCli([
+      "compare",
+      "--story-id",
+      "missing-story",
+      "--json"
+    ]);
+
+    expect(code).toBe(1);
+    expect(logSpy.mock.calls).toHaveLength(1);
+  });
 });
 
 describe("CLI helper functions", () => {

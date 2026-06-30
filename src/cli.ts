@@ -205,8 +205,7 @@ async function handleCompareCommand(
   storybookUrl: string | undefined,
   threshold: number | undefined,
   strictCache: boolean,
-  outPath: string | undefined,
-  opts: { json?: boolean; quiet?: boolean }
+  outPath: string | undefined
 ) {
   if (storyId && all) {
     throw new MimicryError(
@@ -265,46 +264,30 @@ async function handleCompareCommand(
 
   if (all) {
     const allResult = result as CompareAllResult;
-    const isPassing = allResult.failed === 0 && allResult.errors === 0;
+    const isPassing =
+      allResult.failed === 0 &&
+      allResult.errors === 0 &&
+      allResult.missingCache === 0;
 
-    if (opts.json) {
-      printJson({
-        ok: isPassing,
-        command: "compare",
-        data: allResult
-      });
-    } else if (!opts.quiet) {
-      process.stdout.write(`Compared ${allResult.total} stories.\n`);
-    }
-
-    if (!isPassing) {
-      throw new MimicryError(
-        "COMPARE_FAILED",
-        `Compare failed: ${allResult.failed} failed, ${allResult.errors} errors, ${allResult.missingCache} missing cache.`
-      );
-    }
-    return;
+    return {
+      ok: isPassing,
+      payload: allResult,
+      failureMessage: isPassing
+        ? undefined
+        : `Compare failed: ${allResult.failed} failed, ${allResult.errors} errors, ${allResult.missingCache} missing cache.`
+    };
   }
 
   const singleResult = result as CompareResult;
   const isPassing = singleResult.status === "passed";
 
-  if (opts.json) {
-    printJson({
-      ok: isPassing,
-      command: "compare",
-      data: singleResult
-    });
-  } else if (!opts.quiet) {
-    process.stdout.write(`Compared story "${storyId}".\n`);
-  }
-
-  if (!isPassing) {
-    throw new MimicryError(
-      "COMPARE_FAILED",
-      singleResult.error || "Compare failed."
-    );
-  }
+  return {
+    ok: isPassing,
+    payload: singleResult,
+    failureMessage: isPassing
+      ? undefined
+      : singleResult.error || "Compare failed."
+  };
 }
 
 export async function runCli(argv: string[] = []): Promise<number> {
@@ -383,15 +366,35 @@ export async function runCli(argv: string[] = []): Promise<number> {
           "Compare does not accept --figma-url."
         );
       }
-      await handleCompareCommand(
+      const result = await handleCompareCommand(
         options.storyId,
         options.all,
         options.storybookUrl,
         options.threshold,
         options.strictCache,
-        options.out,
-        opts
+        options.out
       );
+
+      if (opts.json) {
+        printJson({
+          ok: result.ok,
+          command: "compare",
+          data: result.payload
+        });
+      } else if (!opts.quiet) {
+        process.stdout.write(
+          options.all
+            ? `Compared ${(result.payload as CompareAllResult).total} stories.\n`
+            : `Compared story "${options.storyId}".\n`
+        );
+      }
+
+      if (!result.ok) {
+        throw new MimicryError(
+          "COMPARE_FAILED",
+          result.failureMessage || "Compare failed."
+        );
+      }
     });
 
   try {
@@ -413,7 +416,10 @@ export async function runCli(argv: string[] = []): Promise<number> {
       }
     }
 
-    if (opts.json) {
+    if (
+      opts.json &&
+      !(error instanceof MimicryError && error.code === "COMPARE_FAILED")
+    ) {
       const formatted = formatError(error);
       const output: CliOutput<null> = {
         ok: false,
