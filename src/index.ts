@@ -41,6 +41,7 @@ export type { ScreenshotOptions } from "./core/screenshot.js";
 export { ScreenshotService } from "./core/screenshot.js";
 export { SyncService } from "./core/sync.js";
 export type {
+  CliOutput,
   CompareAllResult,
   CompareResult,
   ComparisonMode,

@@ -60,10 +60,10 @@ describe("CompareService Integration", () => {
   let screenshotService: ScreenshotService;
 
   beforeAll(async () => {
-    // Start Storybook fixture on port 6009
+    // Start Storybook fixture on port 6010
     storybookProcess = spawn(
       "npm",
-      ["run", "storybook", "--", "-p", "6009", "--ci"],
+      ["run", "storybook", "--", "-p", "6010", "--ci"],
       {
         cwd: path.resolve(__dirname, "../fixtures/storybook"),
         detached: true,
@@ -72,7 +72,7 @@ describe("CompareService Integration", () => {
     );
 
     try {
-      await waitForUrl("http://localhost:6009/iframe.html");
+      await waitForUrl("http://localhost:6010/iframe.html");
     } catch (err) {
       if (storybookProcess.pid) {
         try {
@@ -101,7 +101,7 @@ describe("CompareService Integration", () => {
     registryService = new RegistryService(registryPath);
     cacheService = new CacheService(cacheDir);
     screenshotService = new ScreenshotService(cacheService, {
-      storybookUrl: "http://localhost:6009"
+      storybookUrl: "http://localhost:6010"
     });
   });
 
@@ -116,7 +116,7 @@ describe("CompareService Integration", () => {
       cacheService,
       screenshotService,
       {
-        storybookUrl: "http://localhost:6009",
+        storybookUrl: "http://localhost:6010",
         threshold: 98,
         registryPath,
         cacheDir,
@@ -147,7 +147,7 @@ describe("CompareService Integration", () => {
       cacheService,
       screenshotService,
       {
-        storybookUrl: "http://localhost:6009",
+        storybookUrl: "http://localhost:6010",
         threshold: 98,
         registryPath,
         cacheDir,
@@ -197,7 +197,7 @@ describe("CompareService Integration", () => {
       cacheService,
       screenshotService,
       {
-        storybookUrl: "http://localhost:6009",
+        storybookUrl: "http://localhost:6010",
         threshold: 98,
         registryPath,
         cacheDir,
@@ -259,7 +259,7 @@ describe("CompareService Integration", () => {
       cacheService,
       screenshotService,
       {
-        storybookUrl: "http://localhost:6009",
+        storybookUrl: "http://localhost:6010",
         threshold: 98,
         registryPath,
         cacheDir,

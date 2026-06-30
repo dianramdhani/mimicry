@@ -127,3 +127,13 @@ export interface DoctorResult {
   storyChecks: DoctorStoryCheck[];
   summary: string;
 }
+
+export interface CliOutput<T> {
+  ok: boolean;
+  command: string;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+  };
+}
