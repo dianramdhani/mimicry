@@ -28,7 +28,10 @@ export class ScreenshotService {
     this.viewport = options.viewport;
   }
 
-  async captureStory(storyId: string): Promise<string> {
+  async captureStory(
+    storyId: string,
+    options?: { viewport?: { width: number; height: number } }
+  ): Promise<string> {
     // Build Storybook iframe URL
     const url = `${this.storybookUrl.replace(/\/$/, "")}/iframe.html?id=${storyId}&viewMode=story`;
 
@@ -46,8 +49,9 @@ export class ScreenshotService {
       const page = await browser.newPage();
       page.setDefaultTimeout(this.timeoutMs);
 
-      if (this.viewport) {
-        await page.setViewportSize(this.viewport);
+      const activeViewport = options?.viewport ?? this.viewport;
+      if (activeViewport) {
+        await page.setViewportSize(activeViewport);
       }
 
       // Navigate and wait for DOM loaded

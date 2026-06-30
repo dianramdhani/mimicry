@@ -5,6 +5,7 @@ export {
   resolveSafeAssetPath,
   sanitizeStoryId
 } from "./core/cache.js";
+export { CompareService } from "./core/compare.js";
 export type {
   LoadConfigOptions,
   ResolvedMimicryConfig,
