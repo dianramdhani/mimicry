@@ -8,6 +8,11 @@ export interface FigmaClientOptions {
   initialDelayMs?: number;
 }
 
+export interface FigmaClientLike {
+  getNodeMetadata(fileKey: string, nodeId: string): Promise<{ name: string }>;
+  getNodeImage(fileKey: string, nodeId: string): Promise<Buffer>;
+}
+
 export class FigmaClient {
   private readonly token: string;
   private readonly maxRetries: number;

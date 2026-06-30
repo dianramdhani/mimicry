@@ -4,7 +4,7 @@ import path from "node:path";
 import type { StoryFigmaMapping, SyncResult } from "../types/index.js";
 import type { CacheService } from "./cache.js";
 import { MimicryError } from "./errors.js";
-import type { FigmaClient } from "./figma.js";
+import type { FigmaClientLike } from "./figma.js";
 import { inspectPng, sha256File } from "./png.js";
 import type { RegistryService } from "./registry.js";
 
@@ -12,7 +12,7 @@ export class SyncService {
   constructor(
     private readonly registryService: RegistryService,
     private readonly cacheService: CacheService,
-    private readonly figmaClient: FigmaClient
+    private readonly figmaClient: FigmaClientLike
   ) {}
 
   async syncStory(storyId: string): Promise<StoryFigmaMapping> {

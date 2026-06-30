@@ -1,7 +1,14 @@
 import path from "node:path";
 
+import { CacheService } from "./core/cache.js";
+import { CompareService } from "./core/compare.js";
 import { loadConfig } from "./core/config.js";
 import { MimicryError } from "./core/errors.js";
+import { FigmaClient } from "./core/figma.js";
+import { RegistryService } from "./core/registry.js";
+import { createMimicryEndpointHandlers } from "./core/routes.js";
+import { ScreenshotService } from "./core/screenshot.js";
+import { SyncService } from "./core/sync.js";
 
 type EntryList = string[];
 
@@ -28,7 +35,7 @@ export interface MimicryMiddlewareRegistration {
   storybookVersion: 7 | 8;
   routes: MimicryRouteDefinition[];
   config: Awaited<ReturnType<typeof loadConfig>>;
-  apply(server: MimicryMiddlewareAdapter): void;
+  apply(server: MimicryMiddlewareAdapter): Promise<void>;
 }
 
 export interface MimicryPreset {
@@ -59,10 +66,6 @@ function createRouteDefinitions(): MimicryRouteDefinition[] {
   ];
 }
 
-function createRequestHandlerLabel(route: MimicryRouteDefinition) {
-  return `mimicry:${route.method.toLowerCase()}:${route.path}`;
-}
-
 export async function managerEntries(
   entries: EntryList = []
 ): Promise<EntryList> {
@@ -91,16 +94,67 @@ export async function registerMimicryMiddleware(
 
   const config = await loadConfig({ cwd: projectRoot });
   const routes = createRouteDefinitions();
+  const resolvedProjectRoot = path.resolve(projectRoot);
+  const cacheService = new CacheService(
+    path.resolve(resolvedProjectRoot, config.cacheDir)
+  );
+  const registryService = new RegistryService(
+    path.resolve(resolvedProjectRoot, config.registryPath)
+  );
+  const screenshotService = new ScreenshotService(cacheService, {
+    storybookUrl: config.storybookUrl,
+    screenshotTimeoutMs: config.screenshotTimeoutMs,
+    settleDelayMs: config.settleDelayMs,
+    viewport: config.viewport
+  });
+  const compareService = new CompareService(
+    registryService,
+    cacheService,
+    screenshotService,
+    config
+  );
+  const figmaClient = {
+    async getNodeMetadata(fileKey: string, nodeId: string) {
+      return new FigmaClient().getNodeMetadata(fileKey, nodeId);
+    },
+    async getNodeImage(fileKey: string, nodeId: string) {
+      return new FigmaClient().getNodeImage(fileKey, nodeId);
+    }
+  };
+  const syncService = new SyncService(
+    registryService,
+    cacheService,
+    figmaClient
+  );
+  const handlers = await createMimicryEndpointHandlers({
+    cacheService,
+    compareService,
+    registryService,
+    syncService,
+    config,
+    projectRoot: resolvedProjectRoot
+  });
 
   return {
-    projectRoot: path.resolve(projectRoot),
+    projectRoot: resolvedProjectRoot,
     framework,
     storybookVersion,
     routes,
     config,
-    apply(server: MimicryMiddlewareAdapter) {
+    async apply(server: MimicryMiddlewareAdapter) {
       for (const route of routes) {
-        const handler = createRequestHandlerLabel(route);
+        const handler =
+          route.method === "GET"
+            ? route.path === "/mimicry/status"
+              ? handlers.getStatus
+              : route.path === "/mimicry/asset"
+                ? handlers.getAsset
+                : handlers.getRegistry
+            : route.path === "/mimicry/link"
+              ? handlers.postLink
+              : route.path === "/mimicry/sync"
+                ? handlers.postSync
+                : handlers.postCompare;
         if (route.method === "GET") {
           server.get(route.path, handler);
         } else {
