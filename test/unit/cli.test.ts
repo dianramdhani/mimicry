@@ -30,6 +30,7 @@ describe("CLI Foundation", () => {
   beforeEach(async () => {
     cwd = process.cwd();
     originalReadFile = fs.readFile;
+    await fs.rm(tmpDir, { recursive: true, force: true });
     await fs.mkdir(tmpDir, { recursive: true });
     process.chdir(tmpDir);
     logSpy = vi
@@ -186,6 +187,115 @@ describe("CLI Foundation", () => {
     expect(registry.stories["story-2"].figmaImagePath).toContain(
       ".mimicry/cache/story-2/figma.png"
     );
+  });
+
+  it("syncs a single story", async () => {
+    await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+
+    process.env.FIGMA_TOKEN = "test-token";
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/nodes?ids=1:2")) {
+          return new Response(
+            JSON.stringify({
+              nodes: {
+                "1:2": { document: { name: "Header / Main" } }
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/images/FILE_KEY")) {
+          return new Response(
+            JSON.stringify({
+              images: {
+                "1:2": "https://example.com/figma.png"
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url === "https://example.com/figma.png") {
+          return new Response(
+            await originalReadFile(pngFixtures.identicalBase.path),
+            { status: 200 }
+          );
+        }
+        return new Response("not found", { status: 404 });
+      });
+
+    const code = await runCli(["sync", "--story-id", "story-1"]);
+
+    expect(code).toBe(0);
+    expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it("syncs all stories", async () => {
+    await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+    await runCli([
+      "link",
+      "--story-id",
+      "story-2",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+
+    process.env.FIGMA_TOKEN = "test-token";
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/nodes?ids=1:2")) {
+          return new Response(
+            JSON.stringify({
+              nodes: {
+                "1:2": { document: { name: "Header / Main" } }
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/images/FILE_KEY")) {
+          return new Response(
+            JSON.stringify({
+              images: {
+                "1:2": "https://example.com/figma.png"
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url === "https://example.com/figma.png") {
+          return new Response(
+            await originalReadFile(pngFixtures.identicalBase.path),
+            { status: 200 }
+          );
+        }
+        return new Response("not found", { status: 404 });
+      }
+    );
+
+    const code = await runCli(["sync", "--all"]);
+
+    expect(code).toBe(0);
+  });
+
+  it("rejects sync without a target", async () => {
+    const code = await runCli(["sync"]);
+    expect(code).toBe(2);
   });
 });
 

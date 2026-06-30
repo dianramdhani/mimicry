@@ -130,6 +130,66 @@ async function handleLinkCommand(
   }
 }
 
+async function handleSyncCommand(
+  storyId: string | undefined,
+  all: boolean | undefined,
+  opts: { json?: boolean; quiet?: boolean }
+) {
+  if (!storyId && !all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Sync requires either --story-id <id> or --all."
+    );
+  }
+
+  if (storyId && all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Sync accepts only one target: use either --story-id <id> or --all."
+    );
+  }
+
+  const registryService = new RegistryService(getDefaultRegistryPath());
+  const cacheService = new CacheService(getDefaultCacheDir());
+  const figmaClient = new FigmaClient();
+  const syncService = new SyncService(
+    registryService,
+    cacheService,
+    figmaClient
+  );
+
+  if (all) {
+    const results = await syncService.syncAll();
+    if (opts.json) {
+      printJson({
+        ok: true,
+        command: "sync",
+        data: results
+      });
+      return;
+    }
+
+    if (!opts.quiet) {
+      process.stdout.write(`Synced ${results.length} stories.\n`);
+    }
+    return;
+  }
+
+  const mapping = await syncService.syncStory(storyId as string);
+  if (opts.json) {
+    printJson({
+      ok: true,
+      command: "sync",
+      data: mapping
+    });
+    return;
+  }
+
+  if (!opts.quiet) {
+    process.stdout.write(`Synced story "${storyId}".\n`);
+  }
+}
+
 export async function runCli(argv: string[] = []): Promise<number> {
   const program = new Command();
 
@@ -174,6 +234,16 @@ export async function runCli(argv: string[] = []): Promise<number> {
         options.sync,
         opts
       );
+    });
+
+  program
+    .command("sync")
+    .description("Sync linked Figma cache for a story or all stories")
+    .option("--story-id <id>", "story id to sync")
+    .option("--all", "sync all linked stories", false)
+    .action(async (options) => {
+      const opts = program.opts();
+      await handleSyncCommand(options.storyId, options.all, opts);
     });
 
   try {
