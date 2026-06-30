@@ -326,6 +326,70 @@ async function handleDoctorCommand(
   }
 }
 
+async function handleCleanCommand(
+  storyId: string | undefined,
+  all: boolean | undefined,
+  opts: { json?: boolean; quiet?: boolean }
+) {
+  if (!storyId && !all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Clean requires either --story-id <id> or --all."
+    );
+  }
+
+  if (storyId && all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Clean accepts only one target: use either --story-id <id> or --all."
+    );
+  }
+
+  const cacheService = new CacheService(getDefaultCacheDir());
+  const deletedPaths: string[] = [];
+
+  if (all) {
+    const cacheDir = getDefaultCacheDir();
+    const cacheExists = await fs
+      .access(cacheDir)
+      .then(() => true)
+      .catch(() => false);
+
+    if (cacheExists) {
+      deletedPaths.push(cacheDir);
+      await cacheService.cleanAll();
+    }
+  } else {
+    const storyDir = cacheService.getStoryCacheDir(storyId as string);
+    const storyExists = await fs
+      .access(storyDir)
+      .then(() => true)
+      .catch(() => false);
+
+    if (storyExists) {
+      deletedPaths.push(storyDir);
+      await cacheService.cleanStory(storyId as string);
+    }
+  }
+
+  if (opts.json) {
+    printJson({
+      ok: true,
+      command: "clean",
+      data: { deletedPaths }
+    });
+    return;
+  }
+
+  if (!opts.quiet) {
+    process.stdout.write(
+      deletedPaths.length
+        ? `Cleaned ${deletedPaths.length} cache path(s).\n`
+        : "No cache paths were deleted.\n"
+    );
+  }
+}
+
 export async function runCli(argv: string[] = []): Promise<number> {
   const program = new Command();
 
@@ -441,6 +505,16 @@ export async function runCli(argv: string[] = []): Promise<number> {
     .action(async (options) => {
       const opts = program.opts();
       await handleDoctorCommand(options.storyId, options.checkFigma, opts);
+    });
+
+  program
+    .command("clean")
+    .description("Clean story cache or all cache")
+    .option("--story-id <id>", "story id cache to clean")
+    .option("--all", "clean all cache", false)
+    .action(async (options) => {
+      const opts = program.opts();
+      await handleCleanCommand(options.storyId, options.all, opts);
     });
 
   try {

@@ -368,6 +368,44 @@ describe("CLI Foundation", () => {
     const printed = JSON.parse(logSpy.mock.calls[0][0]);
     expect(printed.ok).toBe(false);
   });
+
+  it("clean --story-id removes only the story cache", async () => {
+    const storyDir = path.join(tmpDir, ".mimicry/cache/story-1");
+    await fs.mkdir(storyDir, { recursive: true });
+    await fs.writeFile(path.join(storyDir, "figma.png"), "data");
+    await fs.writeFile(path.join(tmpDir, ".mimicry/registry.json"), "{}");
+
+    const code = await runCli(["clean", "--story-id", "story-1"]);
+
+    expect(code).toBe(0);
+    await expect(fs.access(storyDir)).rejects.toThrow();
+    await expect(
+      fs.access(path.join(tmpDir, ".mimicry/registry.json"))
+    ).resolves.not.toThrow();
+  });
+
+  it("clean --all removes the cache root and keeps registry intact", async () => {
+    const cacheRoot = path.join(tmpDir, ".mimicry/cache/story-1");
+    await fs.mkdir(cacheRoot, { recursive: true });
+    await fs.writeFile(path.join(cacheRoot, "figma.png"), "data");
+    await fs.mkdir(path.join(tmpDir, ".mimicry"), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, ".mimicry/registry.json"), "{}");
+
+    const code = await runCli(["clean", "--all"]);
+
+    expect(code).toBe(0);
+    await expect(
+      fs.access(path.join(tmpDir, ".mimicry/cache"))
+    ).rejects.toThrow();
+    await expect(
+      fs.access(path.join(tmpDir, ".mimicry/registry.json"))
+    ).resolves.not.toThrow();
+  });
+
+  it("clean rejects missing target", async () => {
+    const code = await runCli(["clean"]);
+    expect(code).toBe(2);
+  });
 });
 
 describe("CLI helper functions", () => {
