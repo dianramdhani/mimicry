@@ -33,7 +33,9 @@ export const AsyncSimulation: Story = {
   args: {
     label: "Loaded Async",
     asyncDelay: 500,
-    asyncImage: true
+    asyncImage: true,
+    fontDelay: 700,
+    fontFamily: '"Inter", sans-serif'
   }
 };
 

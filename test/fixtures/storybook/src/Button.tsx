@@ -5,6 +5,8 @@ interface ButtonProps {
   style?: React.CSSProperties;
   asyncDelay?: number;
   asyncImage?: boolean;
+  fontDelay?: number;
+  fontFamily?: string;
   useMimicryReadyHook?: boolean;
 }
 
@@ -13,10 +15,13 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   asyncDelay,
   asyncImage,
+  fontDelay,
+  fontFamily = "sans-serif",
   useMimicryReadyHook
 }) => {
   const [loading, setLoading] = useState(asyncDelay ? true : false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [isFontReady, setIsFontReady] = useState(fontDelay ? false : true);
 
   useEffect(() => {
     if (asyncDelay) {
@@ -43,8 +48,20 @@ export const Button: React.FC<ButtonProps> = ({
     }
   }, [asyncDelay, asyncImage, useMimicryReadyHook]);
 
+  useEffect(() => {
+    if (!fontDelay) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setIsFontReady(true);
+    }, fontDelay);
+
+    return () => clearTimeout(timer);
+  }, [fontDelay]);
+
   const baseStyle: React.CSSProperties = {
-    fontFamily: "sans-serif",
+    fontFamily: isFontReady ? fontFamily : "monospace",
     padding: "10px 20px",
     backgroundColor: "#0070f3",
     color: "#fff",

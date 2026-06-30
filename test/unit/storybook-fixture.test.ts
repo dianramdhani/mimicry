@@ -35,5 +35,7 @@ describe("storybook fixture skeleton", () => {
     expect(storiesContent).toContain("PredictableDimensions");
     expect(storiesContent).toContain("AsyncSimulation");
     expect(storiesContent).toContain("MimicryReadyHook");
+    expect(storiesContent).toContain("fontDelay");
+    expect(storiesContent).toContain("fontFamily");
   });
 });
