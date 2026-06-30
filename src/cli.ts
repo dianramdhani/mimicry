@@ -7,6 +7,7 @@ import { Command } from "commander";
 import { CacheService } from "./core/cache.js";
 import { CompareService } from "./core/compare.js";
 import { loadConfig } from "./core/config.js";
+import { DoctorService } from "./core/doctor.js";
 import { MimicryError } from "./core/errors.js";
 import { FigmaClient } from "./core/figma.js";
 import { RegistryService } from "./core/registry.js";
@@ -290,6 +291,43 @@ async function handleCompareCommand(
   };
 }
 
+async function handleDoctorCommand(
+  storyId: string | undefined,
+  checkFigma: boolean,
+  opts: { json?: boolean; quiet?: boolean }
+) {
+  const config = await loadConfig();
+  const doctorService = new DoctorService({
+    registryPath: path.resolve(process.cwd(), config.registryPath),
+    cacheDir: path.resolve(process.cwd(), config.cacheDir),
+    strictCache: config.strictCache
+  });
+
+  const result = await doctorService.run({
+    storyId,
+    checkFigma,
+    json: opts.json,
+    debug: false
+  });
+
+  if (opts.json) {
+    printJson({
+      ok: result.ok,
+      command: "doctor",
+      data: result
+    });
+    return;
+  }
+
+  if (!opts.quiet) {
+    process.stdout.write(`${result.summary}\n`);
+  }
+
+  if (!result.ok) {
+    throw new MimicryError("COMPARE_FAILED", result.summary);
+  }
+}
+
 export async function runCli(argv: string[] = []): Promise<number> {
   const program = new Command();
 
@@ -395,6 +433,16 @@ export async function runCli(argv: string[] = []): Promise<number> {
           result.failureMessage || "Compare failed."
         );
       }
+    });
+
+  program
+    .command("doctor")
+    .description("Check local Mimicry setup health")
+    .option("--story-id <id>", "story id to inspect")
+    .option("--check-figma", "include Figma API readiness checks", false)
+    .action(async (options) => {
+      const opts = program.opts();
+      await handleDoctorCommand(options.storyId, options.checkFigma, opts);
     });
 
   try {
