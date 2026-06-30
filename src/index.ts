@@ -30,6 +30,7 @@ export {
 } from "./core/errors.js";
 export type { FigmaClientOptions } from "./core/figma.js";
 export { FigmaClient } from "./core/figma.js";
+export { generateHeatmap } from "./core/heatmap.js";
 export type { ImageNormalizationResult } from "./core/imageNormalization.js";
 export { normalizeImageSize } from "./core/imageNormalization.js";
 export type { ParsedFigmaUrl } from "./core/parseFigmaUrl.js";
