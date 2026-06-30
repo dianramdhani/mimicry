@@ -43,6 +43,10 @@ export function resolveSafeAssetPath(
   return resolved;
 }
 
+function normalizeSha256(value: string): string {
+  return value.startsWith("sha256:") ? value.slice("sha256:".length) : value;
+}
+
 export class CacheService {
   constructor(private readonly cacheDir: string) {}
 
@@ -99,7 +103,7 @@ export class CacheService {
 
     if (mapping.figmaImageHash) {
       const actualHash = await sha256File(resolvedPath);
-      if (actualHash !== mapping.figmaImageHash) {
+      if (actualHash !== normalizeSha256(mapping.figmaImageHash)) {
         throw new MimicryError(
           "CACHE_HASH_MISMATCH",
           `Story "${mapping.storyId}" cache hash mismatch: expected ${mapping.figmaImageHash}, got ${actualHash}`

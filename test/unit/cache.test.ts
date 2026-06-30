@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -159,6 +160,26 @@ describe("CacheService", () => {
   });
 
   describe("validateStrictCache", () => {
+    it("should pass when the cache hash and dimensions match the registry", async () => {
+      const buffer = await fs.readFile(pngFixtures.identicalBase.path);
+      const figmaImagePath = await service.writeFigmaImage("btn-test", buffer);
+      const figmaImageHash =
+        "sha256:" + crypto.createHash("sha256").update(buffer).digest("hex");
+
+      await expect(
+        service.validateStrictCache({
+          storyId: "btn-test",
+          figmaUrl: "https://figma.com",
+          fileKey: "FILE",
+          nodeId: "1:2",
+          figmaImagePath,
+          figmaImageHash,
+          figmaWidth: 2,
+          figmaHeight: 2
+        })
+      ).resolves.toBeUndefined();
+    });
+
     it("should fail when figmaImagePath is missing", async () => {
       await expect(
         service.validateStrictCache({
