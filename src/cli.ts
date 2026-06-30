@@ -1,14 +1,22 @@
 // ponytail: Keep CLI foundation simple, relying on commander's exitOverride for predictable errors.
+import fs from "node:fs/promises";
 import path from "node:path";
 
 import { Command } from "commander";
 
 import { CacheService } from "./core/cache.js";
+import { CompareService } from "./core/compare.js";
+import { loadConfig } from "./core/config.js";
 import { MimicryError } from "./core/errors.js";
 import { FigmaClient } from "./core/figma.js";
 import { RegistryService } from "./core/registry.js";
+import { ScreenshotService } from "./core/screenshot.js";
 import { SyncService } from "./core/sync.js";
-import type { CliOutput } from "./types/index.js";
+import type {
+  CliOutput,
+  CompareAllResult,
+  CompareResult
+} from "./types/index.js";
 
 function getDefaultRegistryPath() {
   return path.resolve(process.cwd(), ".mimicry/registry.json");
@@ -36,6 +44,7 @@ export function getExitCode(error: unknown): number {
   if (error instanceof MimicryError) {
     switch (error.code) {
       case "STORY_NOT_LINKED":
+      case "COMPARE_FAILED":
       case "MISSING_CACHE":
       case "MISSING_CACHE_FILE":
       case "MISSING_CACHE_PATH":
@@ -190,6 +199,114 @@ async function handleSyncCommand(
   }
 }
 
+async function handleCompareCommand(
+  storyId: string | undefined,
+  all: boolean | undefined,
+  storybookUrl: string | undefined,
+  threshold: number | undefined,
+  strictCache: boolean,
+  outPath: string | undefined,
+  opts: { json?: boolean; quiet?: boolean }
+) {
+  if (storyId && all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Compare accepts only one target: use either --story-id <id> or --all."
+    );
+  }
+
+  if (!storyId && !all) {
+    throw new MimicryError(
+      "INVALID_ARGUMENT",
+      "Compare requires either --story-id <id> or --all."
+    );
+  }
+
+  const overrides: {
+    storybookUrl?: string;
+    threshold?: number;
+    strictCache?: boolean;
+  } = {};
+
+  if (storybookUrl !== undefined) {
+    overrides.storybookUrl = storybookUrl;
+  }
+  if (threshold !== undefined && !Number.isNaN(threshold)) {
+    overrides.threshold = threshold;
+  }
+  if (strictCache) {
+    overrides.strictCache = strictCache;
+  }
+
+  const config = await loadConfig({ overrides });
+
+  const registryService = new RegistryService(getDefaultRegistryPath());
+  const cacheService = new CacheService(getDefaultCacheDir());
+  const screenshotService = new ScreenshotService(cacheService, {
+    storybookUrl: config.storybookUrl,
+    screenshotTimeoutMs: config.screenshotTimeoutMs,
+    settleDelayMs: config.settleDelayMs,
+    viewport: config.viewport
+  });
+  const compareService = new CompareService(
+    registryService,
+    cacheService,
+    screenshotService,
+    config
+  );
+
+  const result = all
+    ? await compareService.compareAll({ threshold })
+    : await compareService.compareStory(storyId as string, { threshold });
+
+  if (outPath) {
+    await fs.writeFile(outPath, JSON.stringify(result, null, 2), "utf-8");
+  }
+
+  if (all) {
+    const allResult = result as CompareAllResult;
+    const isPassing = allResult.failed === 0 && allResult.errors === 0;
+
+    if (opts.json) {
+      printJson({
+        ok: isPassing,
+        command: "compare",
+        data: allResult
+      });
+    } else if (!opts.quiet) {
+      process.stdout.write(`Compared ${allResult.total} stories.\n`);
+    }
+
+    if (!isPassing) {
+      throw new MimicryError(
+        "COMPARE_FAILED",
+        `Compare failed: ${allResult.failed} failed, ${allResult.errors} errors, ${allResult.missingCache} missing cache.`
+      );
+    }
+    return;
+  }
+
+  const singleResult = result as CompareResult;
+  const isPassing = singleResult.status === "passed";
+
+  if (opts.json) {
+    printJson({
+      ok: isPassing,
+      command: "compare",
+      data: singleResult
+    });
+  } else if (!opts.quiet) {
+    process.stdout.write(`Compared story "${storyId}".\n`);
+  }
+
+  if (!isPassing) {
+    throw new MimicryError(
+      "COMPARE_FAILED",
+      singleResult.error || "Compare failed."
+    );
+  }
+}
+
 export async function runCli(argv: string[] = []): Promise<number> {
   const program = new Command();
 
@@ -244,6 +361,37 @@ export async function runCli(argv: string[] = []): Promise<number> {
     .action(async (options) => {
       const opts = program.opts();
       await handleSyncCommand(options.storyId, options.all, opts);
+    });
+
+  program
+    .command("compare")
+    .description("Compare Storybook render against linked Figma cache")
+    .option("--story-id <id>", "story id to compare")
+    .option("--all", "compare all linked stories", false)
+    .option("--storybook-url <url>", "override Storybook URL")
+    .option("--threshold <number>", "override similarity threshold", (value) =>
+      Number(value)
+    )
+    .option("--strict-cache", "enable strict cache validation", false)
+    .option("--figma-url <url>", "not allowed for compare")
+    .option("--out <path>", "write JSON result to file")
+    .action(async (options) => {
+      const opts = program.opts();
+      if (options.figmaUrl) {
+        throw new MimicryError(
+          "INVALID_ARGUMENT",
+          "Compare does not accept --figma-url."
+        );
+      }
+      await handleCompareCommand(
+        options.storyId,
+        options.all,
+        options.storybookUrl,
+        options.threshold,
+        options.strictCache,
+        options.out,
+        opts
+      );
     });
 
   try {

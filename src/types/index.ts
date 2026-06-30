@@ -132,6 +132,7 @@ export interface CliOutput<T> {
   ok: boolean;
   command: string;
   data?: T;
+  meta?: Record<string, unknown>;
   error?: {
     code: string;
     message: string;

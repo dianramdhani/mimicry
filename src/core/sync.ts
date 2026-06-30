@@ -41,6 +41,7 @@ export class SyncService {
     const timestamp = `${process.pid}-${Date.now()}`;
     const tempPath = path.join(storyDir, `figma.png.tmp-${timestamp}`);
     const backupPath = `${finalPath}.bak-${timestamp}`;
+    let swapped = false;
 
     await fs.mkdir(storyDir, { recursive: true });
     await fs.writeFile(tempPath, buffer);
@@ -59,6 +60,7 @@ export class SyncService {
       }
 
       await fs.rename(tempPath, finalPath);
+      swapped = true;
 
       const updated = await this.registryService.updateStory(storyId, {
         lastSyncedAt: new Date().toISOString(),
@@ -72,22 +74,24 @@ export class SyncService {
       await fs.rm(backupPath, { force: true });
       return updated;
     } catch (error) {
-      const finalExists = await fs
-        .access(finalPath)
-        .then(() => true)
-        .catch(() => false);
+      if (swapped) {
+        const finalExists = await fs
+          .access(finalPath)
+          .then(() => true)
+          .catch(() => false);
 
-      if (finalExists) {
-        await fs.rm(finalPath, { force: true });
-      }
+        if (finalExists) {
+          await fs.rm(finalPath, { force: true });
+        }
 
-      const backupExists = await fs
-        .access(backupPath)
-        .then(() => true)
-        .catch(() => false);
+        const backupExists = await fs
+          .access(backupPath)
+          .then(() => true)
+          .catch(() => false);
 
-      if (backupExists) {
-        await fs.rename(backupPath, finalPath);
+        if (backupExists) {
+          await fs.rename(backupPath, finalPath);
+        }
       }
 
       await fs.rm(tempPath, { force: true });

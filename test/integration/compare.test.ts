@@ -14,6 +14,7 @@ import {
   it
 } from "vitest";
 
+import { runCli } from "../../src/cli.js";
 import { CacheService } from "../../src/core/cache.js";
 import { CompareService } from "../../src/core/compare.js";
 import { RegistryService } from "../../src/core/registry.js";
@@ -58,6 +59,7 @@ describe("CompareService Integration", () => {
   let registryService: RegistryService;
   let cacheService: CacheService;
   let screenshotService: ScreenshotService;
+  let cwd: string;
 
   beforeAll(async () => {
     // Start Storybook fixture on port 6010
@@ -97,7 +99,9 @@ describe("CompareService Integration", () => {
   });
 
   beforeEach(async () => {
+    cwd = process.cwd();
     await fs.mkdir(testDir, { recursive: true });
+    process.chdir(testDir);
     registryService = new RegistryService(registryPath);
     cacheService = new CacheService(cacheDir);
     screenshotService = new ScreenshotService(cacheService, {
@@ -106,6 +110,7 @@ describe("CompareService Integration", () => {
   });
 
   afterEach(async () => {
+    process.chdir(cwd);
     await fs.rm(registryPath, { force: true });
     await fs.rm(cacheDir, { recursive: true, force: true });
   });
@@ -277,5 +282,53 @@ describe("CompareService Integration", () => {
     expect(allResult.passed).toBe(1);
     expect(allResult.missingCache).toBe(1);
     expect(allResult.results).toHaveLength(2);
+  }, 25000);
+
+  it("runs compare from the CLI and writes out JSON", async () => {
+    const storyId = "components-button--predictable-dimensions";
+
+    await runCli([
+      "link",
+      "--story-id",
+      storyId,
+      "--figma-url",
+      "https://www.figma.com/file/abcdef/Test?node-id=1:2"
+    ]);
+
+    const cliCacheService = new CacheService(
+      path.join(testDir, ".mimicry/cache")
+    );
+    const storyCacheDir = cliCacheService.getStoryCacheDir(storyId);
+    await fs.mkdir(storyCacheDir, { recursive: true });
+    const figmaPngPath = cliCacheService.getFigmaImagePath(storyId);
+    const storyPngPath = await screenshotService.captureStory(storyId, {
+      viewport: { width: 200, height: 50 }
+    });
+    await fs.copyFile(storyPngPath, figmaPngPath);
+
+    const cliRegistryService = new RegistryService(
+      path.join(testDir, ".mimicry/registry.json")
+    );
+    await cliRegistryService.updateStory(storyId, {
+      figmaImagePath: path.relative(process.cwd(), figmaPngPath),
+      figmaImageHash: "sha256:mockhash",
+      figmaWidth: 200,
+      figmaHeight: 50
+    });
+
+    const outPath = path.join(testDir, "compare-result.json");
+    const code = await runCli([
+      "compare",
+      "--story-id",
+      storyId,
+      "--storybook-url",
+      "http://localhost:6010",
+      "--out",
+      outPath
+    ]);
+
+    expect(code).toBe(0);
+    const written = JSON.parse(await fs.readFile(outPath, "utf-8"));
+    expect(written.status).toBe("passed");
   }, 25000);
 });

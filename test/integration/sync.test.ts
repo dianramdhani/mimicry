@@ -135,6 +135,29 @@ describe("SyncService Integration", () => {
     expect(retrieved?.lastSyncedAt).toBe(firstSync.lastSyncedAt);
   });
 
+  it("should preserve the old cache if validation fails before swap", async () => {
+    await registryService.linkStory({
+      storyId: "test-story",
+      figmaUrl: "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    });
+
+    const firstSync = await syncService.syncStory("test-story");
+    const originalImagePath = cacheService.getFigmaImagePath("test-story");
+    const originalBytes = await fs.readFile(originalImagePath);
+
+    vi.spyOn(mockFigmaClient, "getNodeImage").mockResolvedValueOnce(
+      Buffer.from("not-a-png")
+    );
+
+    await expect(syncService.syncStory("test-story")).rejects.toThrow();
+
+    const finalBytes = await fs.readFile(originalImagePath);
+    expect(finalBytes).toEqual(originalBytes);
+
+    const retrieved = await registryService.getStory("test-story");
+    expect(retrieved?.lastSyncedAt).toBe(firstSync.lastSyncedAt);
+  });
+
   it("should syncAll serially, continuing on error and returning results", async () => {
     await registryService.linkStory({
       storyId: "story-ok",
