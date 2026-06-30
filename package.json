@@ -82,7 +82,8 @@
     }
   },
   "dependencies": {
-    "jiti": "^2.6.1"
+    "jiti": "^2.6.1",
+    "pixelmatch": "^7.2.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.1.0",

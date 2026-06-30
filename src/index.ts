@@ -16,6 +16,8 @@ export {
   resolveConfigPath,
   resolveThreshold
 } from "./core/config.js";
+export type { DiffOptions, DiffResult } from "./core/diff.js";
+export { computeDiff } from "./core/diff.js";
 export type {
   MimicryErrorCode,
   NormalizedMimicryError

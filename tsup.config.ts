@@ -14,5 +14,5 @@ export default defineConfig({
   clean: true,
   splitting: false,
   target: "node20",
-  external: ["playwright", "playwright-core", "jiti"]
+  external: ["playwright", "playwright-core", "jiti", "pixelmatch"]
 });
