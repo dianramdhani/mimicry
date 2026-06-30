@@ -1,3 +1,7 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import {
   afterEach,
   beforeEach,
@@ -10,14 +14,24 @@ import {
 
 import { formatError, getExitCode, runCli } from "../../src/cli.js";
 import { MimicryError } from "../../src/core/errors.js";
+import { pngFixtures } from "../fixtures/png/index.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const tmpDir = path.resolve(__dirname, "../tmp-cli-test");
 
 describe("CLI Foundation", () => {
   let logSpy: MockInstance;
   let errorSpy: MockInstance;
   let stdoutWriteSpy: MockInstance;
   let stderrWriteSpy: MockInstance;
+  let cwd: string;
+  let originalReadFile: typeof fs.readFile;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    cwd = process.cwd();
+    originalReadFile = fs.readFile;
+    await fs.mkdir(tmpDir, { recursive: true });
+    process.chdir(tmpDir);
     logSpy = vi
       .spyOn(console, "log")
       .mockImplementation(() => {}) as unknown as MockInstance;
@@ -34,6 +48,7 @@ describe("CLI Foundation", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    process.chdir(cwd);
   });
 
   it("exits with 0 when help is requested", async () => {
@@ -75,6 +90,102 @@ describe("CLI Foundation", () => {
     expect(code).toBe(2);
     expect(stderrWriteSpy).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("links a story and writes the registry", async () => {
+    const code = await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+
+    expect(code).toBe(0);
+    const registry = JSON.parse(
+      await fs.readFile(path.join(tmpDir, ".mimicry/registry.json"), "utf-8")
+    );
+    expect(registry.stories["story-1"]).toMatchObject({
+      storyId: "story-1",
+      fileKey: "FILE_KEY",
+      nodeId: "1:2"
+    });
+  });
+
+  it("rejects linking an existing story without --force", async () => {
+    await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    ]);
+
+    const code = await runCli([
+      "link",
+      "--story-id",
+      "story-1",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=3:4"
+    ]);
+
+    expect(code).toBe(2);
+  });
+
+  it("links and syncs when --sync is provided", async () => {
+    process.env.FIGMA_TOKEN = "test-token";
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/nodes?ids=1:2")) {
+          return new Response(
+            JSON.stringify({
+              nodes: {
+                "1:2": { document: { name: "Header / Main" } }
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes("/images/FILE_KEY")) {
+          return new Response(
+            JSON.stringify({
+              images: {
+                "1:2": "https://example.com/figma.png"
+              }
+            }),
+            { status: 200 }
+          );
+        }
+        if (url === "https://example.com/figma.png") {
+          return new Response(
+            await originalReadFile(pngFixtures.identicalBase.path),
+            {
+              status: 200
+            }
+          );
+        }
+        return new Response("not found", { status: 404 });
+      });
+
+    const code = await runCli([
+      "link",
+      "--story-id",
+      "story-2",
+      "--figma-url",
+      "https://www.figma.com/file/FILE_KEY/name?node-id=1:2",
+      "--sync"
+    ]);
+
+    expect(code).toBe(0);
+    expect(fetchSpy).toHaveBeenCalled();
+    const registry = JSON.parse(
+      await fs.readFile(path.join(tmpDir, ".mimicry/registry.json"), "utf-8")
+    );
+    expect(registry.stories["story-2"].figmaImagePath).toContain(
+      ".mimicry/cache/story-2/figma.png"
+    );
   });
 });
 

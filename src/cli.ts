@@ -1,13 +1,26 @@
 // ponytail: Keep CLI foundation simple, relying on commander's exitOverride for predictable errors.
+import path from "node:path";
+
 import { Command } from "commander";
 
+import { CacheService } from "./core/cache.js";
 import { MimicryError } from "./core/errors.js";
+import { FigmaClient } from "./core/figma.js";
+import { RegistryService } from "./core/registry.js";
+import { SyncService } from "./core/sync.js";
 import type { CliOutput } from "./types/index.js";
+
+function getDefaultRegistryPath() {
+  return path.resolve(process.cwd(), ".mimicry/registry.json");
+}
+
+function getDefaultCacheDir() {
+  return path.resolve(process.cwd(), ".mimicry/cache");
+}
 
 export function getExitCode(error: unknown): number {
   if (error && typeof error === "object" && "code" in error) {
-    const err = error as { code: string; exitCode?: number };
-    // Handle commander built-in errors (help/version is 0, others are 2)
+    const err = error as { code: string };
     if (err.code.startsWith("commander.")) {
       if (
         err.code === "commander.help" ||
@@ -41,6 +54,7 @@ export function getExitCode(error: unknown): number {
         return 4;
     }
   }
+
   return 4;
 }
 
@@ -64,6 +78,58 @@ export function formatError(error: unknown): { code: string; message: string } {
   return { code: "UNEXPECTED_ERROR", message: String(error) };
 }
 
+function printJson<T>(value: CliOutput<T>) {
+  console.log(JSON.stringify(value, null, 2));
+}
+
+async function handleLinkCommand(
+  storyId: string,
+  figmaUrl: string,
+  force: boolean,
+  sync: boolean,
+  opts: { json?: boolean; quiet?: boolean }
+) {
+  const registryService = new RegistryService(getDefaultRegistryPath());
+  const mapping = await registryService.linkStory({
+    storyId,
+    figmaUrl,
+    force
+  });
+
+  let synced = false;
+  let result = mapping;
+
+  if (sync) {
+    const cacheService = new CacheService(getDefaultCacheDir());
+    const figmaClient = new FigmaClient();
+    const syncService = new SyncService(
+      registryService,
+      cacheService,
+      figmaClient
+    );
+    result = await syncService.syncStory(storyId);
+    synced = true;
+  }
+
+  if (opts.json) {
+    printJson({
+      ok: true,
+      command: "link",
+      data: result,
+      meta: { synced }
+    });
+    return;
+  }
+
+  if (!opts.quiet) {
+    process.stdout.write(
+      synced
+        ? `Linked story "${storyId}" and synced Figma cache.\n`
+        : `Linked story "${storyId}" to Figma.\n`
+    );
+  }
+}
+
 export async function runCli(argv: string[] = []): Promise<number> {
   const program = new Command();
 
@@ -77,7 +143,6 @@ export async function runCli(argv: string[] = []): Promise<number> {
     .option("--debug", "enable stack traces on error", false)
     .exitOverride();
 
-  // Handle command outputs dynamically
   program.configureOutput({
     writeOut: (str: string) => {
       const opts = program.opts();
@@ -93,8 +158,25 @@ export async function runCli(argv: string[] = []): Promise<number> {
     }
   });
 
+  program
+    .command("link")
+    .description("Link a Storybook story to a Figma node")
+    .requiredOption("--story-id <id>", "story id to link")
+    .requiredOption("--figma-url <url>", "Figma file or design URL")
+    .option("--force", "overwrite existing mapping", false)
+    .option("--sync", "sync the linked story immediately", false)
+    .action(async (options) => {
+      const opts = program.opts();
+      await handleLinkCommand(
+        options.storyId,
+        options.figmaUrl,
+        options.force,
+        options.sync,
+        opts
+      );
+    });
+
   try {
-    // If no command is registered yet and parse is run, commander will throw help/unknown command
     const fullArgv = ["node", "mimicry", ...argv];
     await program.parseAsync(fullArgv);
     return 0;
@@ -102,7 +184,6 @@ export async function runCli(argv: string[] = []): Promise<number> {
     const opts = program.opts();
     const exitCode = getExitCode(error);
 
-    // If it's commander help or version, do not treat as an error
     if (error && typeof error === "object" && "code" in error) {
       const err = error as { code: string };
       if (
@@ -114,7 +195,6 @@ export async function runCli(argv: string[] = []): Promise<number> {
       }
     }
 
-    // If json mode is enabled
     if (opts.json) {
       const formatted = formatError(error);
       const output: CliOutput<null> = {
@@ -123,16 +203,14 @@ export async function runCli(argv: string[] = []): Promise<number> {
         error: formatted
       };
       console.log(JSON.stringify(output, null, 2));
-    } else {
-      if (!opts.quiet) {
-        if (error instanceof Error) {
-          console.error(`Error: ${error.message}`);
-          if (opts.debug && error.stack) {
-            console.error(error.stack);
-          }
-        } else {
-          console.error(`Error: ${String(error)}`);
+    } else if (!opts.quiet) {
+      if (error instanceof Error) {
+        console.error(`Error: ${error.message}`);
+        if (opts.debug && error.stack) {
+          console.error(error.stack);
         }
+      } else {
+        console.error(`Error: ${String(error)}`);
       }
     }
 

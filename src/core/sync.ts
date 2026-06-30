@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 
 import type { StoryFigmaMapping, SyncResult } from "../types/index.js";
@@ -35,30 +36,63 @@ export class SyncService {
       mapping.nodeId
     );
 
-    // Write PNG buffer to cache (returns absolute path)
-    const absolutePath = await this.cacheService.writeFigmaImage(
-      storyId,
-      buffer
-    );
+    const finalPath = this.cacheService.getFigmaImagePath(storyId);
+    const storyDir = path.dirname(finalPath);
+    const timestamp = `${process.pid}-${Date.now()}`;
+    const tempPath = path.join(storyDir, `figma.png.tmp-${timestamp}`);
+    const backupPath = `${finalPath}.bak-${timestamp}`;
 
-    // Normalize path to be relative to the process working directory (root)
-    const relativePath = path.relative(process.cwd(), absolutePath);
+    await fs.mkdir(storyDir, { recursive: true });
+    await fs.writeFile(tempPath, buffer);
 
-    // Calculate SHA-256 and inspect dimensions
-    const hash = await sha256File(absolutePath);
-    const size = await inspectPng(absolutePath);
+    try {
+      const hash = await sha256File(tempPath);
+      const size = await inspectPng(tempPath);
 
-    // Update story mapping metadata in registry
-    const updated = await this.registryService.updateStory(storyId, {
-      lastSyncedAt: new Date().toISOString(),
-      figmaImagePath: relativePath,
-      figmaImageHash: `sha256:${hash}`,
-      figmaWidth: size.width,
-      figmaHeight: size.height,
-      nodeName: metadata.name
-    });
+      const finalExists = await fs
+        .access(finalPath)
+        .then(() => true)
+        .catch(() => false);
 
-    return updated;
+      if (finalExists) {
+        await fs.rename(finalPath, backupPath);
+      }
+
+      await fs.rename(tempPath, finalPath);
+
+      const updated = await this.registryService.updateStory(storyId, {
+        lastSyncedAt: new Date().toISOString(),
+        figmaImagePath: path.relative(process.cwd(), finalPath),
+        figmaImageHash: `sha256:${hash}`,
+        figmaWidth: size.width,
+        figmaHeight: size.height,
+        nodeName: metadata.name
+      });
+
+      await fs.rm(backupPath, { force: true });
+      return updated;
+    } catch (error) {
+      const finalExists = await fs
+        .access(finalPath)
+        .then(() => true)
+        .catch(() => false);
+
+      if (finalExists) {
+        await fs.rm(finalPath, { force: true });
+      }
+
+      const backupExists = await fs
+        .access(backupPath)
+        .then(() => true)
+        .catch(() => false);
+
+      if (backupExists) {
+        await fs.rename(backupPath, finalPath);
+      }
+
+      await fs.rm(tempPath, { force: true });
+      throw error;
+    }
   }
 
   async syncAll(): Promise<SyncResult[]> {

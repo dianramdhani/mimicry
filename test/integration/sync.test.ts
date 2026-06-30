@@ -102,6 +102,39 @@ describe("SyncService Integration", () => {
     expect(retrieved?.lastSyncedAt).toBe(firstSync.lastSyncedAt);
   });
 
+  it("should restore the previous cache if registry update fails after replacement", async () => {
+    await registryService.linkStory({
+      storyId: "test-story",
+      figmaUrl: "https://www.figma.com/file/FILE_KEY/name?node-id=1:2"
+    });
+
+    const firstSync = await syncService.syncStory("test-story");
+    const originalImagePath = cacheService.getFigmaImagePath("test-story");
+    const originalBytes = await fs.readFile(originalImagePath);
+    const originalUpdateStory =
+      registryService.updateStory.bind(registryService);
+
+    vi.spyOn(registryService, "updateStory").mockImplementation(
+      async (...args) => {
+        if (args[0] === "test-story") {
+          throw new Error("Registry write failed");
+        }
+
+        return originalUpdateStory(...args);
+      }
+    );
+
+    await expect(syncService.syncStory("test-story")).rejects.toThrow(
+      "Registry write failed"
+    );
+
+    const finalBytes = await fs.readFile(originalImagePath);
+    expect(finalBytes).toEqual(originalBytes);
+
+    const retrieved = await registryService.getStory("test-story");
+    expect(retrieved?.lastSyncedAt).toBe(firstSync.lastSyncedAt);
+  });
+
   it("should syncAll serially, continuing on error and returning results", async () => {
     await registryService.linkStory({
       storyId: "story-ok",
