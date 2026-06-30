@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DoctorService } from "../../src/core/doctor.js";
 import { sha256File } from "../../src/core/png.js";
@@ -14,6 +14,11 @@ const registryPath = path.join(tmpDir, "registry.json");
 const cacheDir = path.join(tmpDir, "cache");
 
 describe("DoctorService", () => {
+  afterEach(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
   it("reports missing registry and token", async () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
 

@@ -317,9 +317,7 @@ async function handleDoctorCommand(
       command: "doctor",
       data: result
     });
-  }
-
-  if (!opts.quiet) {
+  } else if (!opts.quiet) {
     process.stdout.write(`${result.summary}\n`);
   }
 
@@ -464,20 +462,21 @@ export async function runCli(argv: string[] = []): Promise<number> {
       }
     }
 
-    if (
-      opts.json &&
-      !(
+    if (opts.json) {
+      const shouldPrintJsonError = !(
         error instanceof MimicryError &&
         (error.code === "COMPARE_FAILED" || error.code === "DOCTOR_FAILED")
-      )
-    ) {
-      const formatted = formatError(error);
-      const output: CliOutput<null> = {
-        ok: false,
-        command: argv[0] || "unknown",
-        error: formatted
-      };
-      console.log(JSON.stringify(output, null, 2));
+      );
+
+      if (shouldPrintJsonError) {
+        const formatted = formatError(error);
+        const output: CliOutput<null> = {
+          ok: false,
+          command: argv[0] || "unknown",
+          error: formatted
+        };
+        console.log(JSON.stringify(output, null, 2));
+      }
     } else if (!opts.quiet) {
       if (error instanceof Error) {
         console.error(`Error: ${error.message}`);
