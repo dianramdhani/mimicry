@@ -65,6 +65,24 @@ describe("config loader", () => {
     });
   });
 
+  it("loads FIGMA_TOKEN from .env before resolving config", async () => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "mimicry-env-"));
+    const envPath = path.join(cwd, ".env");
+    const originalToken = process.env.FIGMA_TOKEN;
+
+    delete process.env.FIGMA_TOKEN;
+    await fs.writeFile(envPath, "FIGMA_TOKEN=test-env-token\n");
+
+    await expect(loadConfig({ cwd })).resolves.toEqual(defaultConfig);
+    expect(process.env.FIGMA_TOKEN).toBe("test-env-token");
+
+    if (originalToken === undefined) {
+      delete process.env.FIGMA_TOKEN;
+    } else {
+      process.env.FIGMA_TOKEN = originalToken;
+    }
+  });
+
   it("resolves threshold in cli, story, file, default order", async () => {
     expect(resolveThreshold({})).toBe(98);
     expect(resolveThreshold({ config: { threshold: 95 } })).toBe(95);

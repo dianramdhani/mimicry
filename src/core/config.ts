@@ -43,6 +43,56 @@ const configCandidates = [
   "mimicry.config.cjs"
 ];
 
+function parseDotEnv(content: string) {
+  const parsed: Record<string, string> = {};
+
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue;
+    }
+
+    const equalsIndex = trimmed.indexOf("=");
+    if (equalsIndex <= 0) {
+      continue;
+    }
+
+    const key = trimmed.slice(0, equalsIndex).trim();
+    let value = trimmed.slice(equalsIndex + 1).trim();
+
+    if (!key) {
+      continue;
+    }
+
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    parsed[key] = value;
+  }
+
+  return parsed;
+}
+
+async function loadDotEnv(cwd: string) {
+  const envPath = path.join(cwd, ".env");
+  try {
+    const content = await fs.readFile(envPath, "utf8");
+    const parsed = parseDotEnv(content);
+
+    for (const [key, value] of Object.entries(parsed)) {
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+      }
+    }
+  } catch {
+    return;
+  }
+}
+
 export async function resolveConfigPath(options: LoadConfigOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
 
@@ -80,6 +130,8 @@ async function readUserConfig(configPath: string) {
 export async function loadConfig(
   options: LoadConfigOptions = {}
 ): Promise<ResolvedMimicryConfig> {
+  const cwd = options.cwd ?? process.cwd();
+  await loadDotEnv(cwd);
   const configPath = await resolveConfigPath(options);
   const fileConfig = configPath ? await readUserConfig(configPath) : {};
 
