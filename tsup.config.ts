@@ -13,5 +13,6 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   splitting: false,
-  target: "node20"
+  target: "node20",
+  external: ["playwright", "playwright-core", "jiti"]
 });

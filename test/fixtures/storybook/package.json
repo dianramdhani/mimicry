@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "storybook": "storybook dev -p 6006",
+    "storybook": "storybook dev --no-open",
     "build-storybook": "storybook build"
   },
   "dependencies": {

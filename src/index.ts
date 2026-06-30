@@ -31,6 +31,8 @@ export { FigmaClient } from "./core/figma.js";
 export type { ParsedFigmaUrl } from "./core/parseFigmaUrl.js";
 export { normalizeNodeId, parseFigmaUrl } from "./core/parseFigmaUrl.js";
 export { RegistryService } from "./core/registry.js";
+export type { ScreenshotOptions } from "./core/screenshot.js";
+export { ScreenshotService } from "./core/screenshot.js";
 export { SyncService } from "./core/sync.js";
 export type {
   CompareAllResult,

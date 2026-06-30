@@ -27,7 +27,7 @@ describe("storybook fixture skeleton", () => {
     // Verify package.json script / name
     const packageJson = JSON.parse(await fs.readFile(packageJsonPath, "utf-8"));
     expect(packageJson.name).toBe("storybook-fixture");
-    expect(packageJson.scripts.storybook).toBe("storybook dev -p 6006");
+    expect(packageJson.scripts.storybook).toBe("storybook dev --no-open");
 
     // Verify stories file contains expected stories
     const storiesContent = await fs.readFile(buttonStoriesPath, "utf-8");

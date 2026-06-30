@@ -19,6 +19,9 @@ export const Static: Story = {
 
 // 2. Story with predictable dimensions
 export const PredictableDimensions: Story = {
+  parameters: {
+    layout: "fullscreen"
+  },
   args: {
     label: "Fixed Size",
     style: {
