@@ -54,6 +54,23 @@ describe("preset", () => {
       projectRoot: expect.any(String),
       storybookVersion: 7
     });
+    expect(Array.isArray(viteConfig.plugins)).toBe(true);
+    expect(
+      (viteConfig.plugins as Array<Record<string, unknown>>).some(
+        (plugin) => plugin.name === "storybook-addon-mimicry:middleware"
+      )
+    ).toBe(true);
+  });
+
+  it("rejects webpack preset registration in the MVP", async () => {
+    const preset = await createMimicryPreset({
+      projectRoot: "/tmp/project",
+      storybookVersion: 8
+    });
+
+    await expect(
+      preset.webpackFinal({}, { storybookVersion: 8 })
+    ).rejects.toThrow(/Webpack Storybook support is not enabled/);
   });
 
   it("rejects unsupported Storybook versions", async () => {

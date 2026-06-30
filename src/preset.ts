@@ -48,7 +48,7 @@ export interface MimicryPreset {
   webpackFinal(
     config: Record<string, unknown>,
     options?: MimicryPresetOptions
-  ): Promise<Record<string, unknown>>;
+  ): Promise<Record<string, unknown> | void>;
   middleware: MimicryMiddlewareRegistration;
 }
 
@@ -64,6 +64,17 @@ function createRouteDefinitions(): MimicryRouteDefinition[] {
     { method: "GET", path: "/mimicry/asset" },
     { method: "GET", path: "/mimicry/registry" }
   ];
+}
+
+function createMimicryVitePlugin(
+  middleware: MimicryMiddlewareRegistration
+): Record<string, unknown> {
+  return {
+    name: "storybook-addon-mimicry:middleware",
+    configureServer(server: MimicryMiddlewareAdapter) {
+      return middleware.apply(server);
+    }
+  };
 }
 
 export async function managerEntries(
@@ -180,6 +191,10 @@ export async function viteFinal(
 
   return {
     ...config,
+    plugins: [
+      ...(Array.isArray(config.plugins) ? config.plugins : []),
+      createMimicryVitePlugin(middleware)
+    ],
     mimicry: {
       ...existingMimicry,
       projectRoot: middleware.projectRoot,
@@ -189,26 +204,15 @@ export async function viteFinal(
 }
 
 export async function webpackFinal(
-  config: Record<string, unknown>,
-  options: MimicryPresetOptions = {}
+  _config: Record<string, unknown>,
+  _options: MimicryPresetOptions = {}
 ) {
-  const middleware = await registerMimicryMiddleware({
-    ...options,
-    framework: "webpack"
-  });
-  const existingMimicry =
-    typeof config.mimicry === "object" && config.mimicry !== null
-      ? (config.mimicry as Record<string, unknown>)
-      : {};
-
-  return {
-    ...config,
-    mimicry: {
-      ...existingMimicry,
-      projectRoot: middleware.projectRoot,
-      storybookVersion: middleware.storybookVersion
-    }
-  };
+  void _config;
+  void _options;
+  throw new MimicryError(
+    "INVALID_ARGUMENT",
+    "Webpack Storybook support is not enabled in the MVP. Use the Vite builder for middleware registration."
+  );
 }
 
 export async function createMimicryPreset(
