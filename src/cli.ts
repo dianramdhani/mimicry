@@ -46,6 +46,7 @@ export function getExitCode(error: unknown): number {
     switch (error.code) {
       case "STORY_NOT_LINKED":
       case "COMPARE_FAILED":
+      case "DOCTOR_FAILED":
       case "MISSING_CACHE":
       case "MISSING_CACHE_FILE":
       case "MISSING_CACHE_PATH":
@@ -316,7 +317,6 @@ async function handleDoctorCommand(
       command: "doctor",
       data: result
     });
-    return;
   }
 
   if (!opts.quiet) {
@@ -324,7 +324,7 @@ async function handleDoctorCommand(
   }
 
   if (!result.ok) {
-    throw new MimicryError("COMPARE_FAILED", result.summary);
+    throw new MimicryError("DOCTOR_FAILED", result.summary);
   }
 }
 
@@ -466,7 +466,10 @@ export async function runCli(argv: string[] = []): Promise<number> {
 
     if (
       opts.json &&
-      !(error instanceof MimicryError && error.code === "COMPARE_FAILED")
+      !(
+        error instanceof MimicryError &&
+        (error.code === "COMPARE_FAILED" || error.code === "DOCTOR_FAILED")
+      )
     ) {
       const formatted = formatError(error);
       const output: CliOutput<null> = {

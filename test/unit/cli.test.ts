@@ -359,6 +359,15 @@ describe("CLI Foundation", () => {
     expect(code).toBe(1);
     expect(logSpy.mock.calls).toHaveLength(1);
   });
+
+  it("doctor --json returns non-zero on failing setup", async () => {
+    const code = await runCli(["doctor", "--json"]);
+
+    expect(code).toBe(1);
+    expect(logSpy.mock.calls).toHaveLength(1);
+    const printed = JSON.parse(logSpy.mock.calls[0][0]);
+    expect(printed.ok).toBe(false);
+  });
 });
 
 describe("CLI helper functions", () => {
