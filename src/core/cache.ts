@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import type { StoryFigmaMapping } from "../types/index.js";
 import { MimicryError } from "./errors.js";
+import { inspectPng, sha256File } from "./png.js";
 
 export function sanitizeStoryId(storyId: string): string {
   return storyId.replace(/[^a-zA-Z0-9-_]/g, "_");
@@ -71,6 +73,54 @@ export class CacheService {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async validateStrictCache(mapping: StoryFigmaMapping): Promise<void> {
+    if (!mapping.figmaImagePath) {
+      throw new MimicryError(
+        "MISSING_CACHE_PATH",
+        `Story "${mapping.storyId}" is missing figmaImagePath in registry`
+      );
+    }
+
+    const resolvedPath = path.isAbsolute(mapping.figmaImagePath)
+      ? mapping.figmaImagePath
+      : path.resolve(mapping.figmaImagePath);
+
+    try {
+      await fs.access(resolvedPath);
+    } catch {
+      throw new MimicryError(
+        "MISSING_CACHE_FILE",
+        `Story "${mapping.storyId}" is missing cached Figma image at ${mapping.figmaImagePath}`
+      );
+    }
+
+    if (mapping.figmaImageHash) {
+      const actualHash = await sha256File(resolvedPath);
+      if (actualHash !== mapping.figmaImageHash) {
+        throw new MimicryError(
+          "CACHE_HASH_MISMATCH",
+          `Story "${mapping.storyId}" cache hash mismatch: expected ${mapping.figmaImageHash}, got ${actualHash}`
+        );
+      }
+    }
+
+    if (
+      typeof mapping.figmaWidth === "number" &&
+      typeof mapping.figmaHeight === "number"
+    ) {
+      const size = await inspectPng(resolvedPath);
+      if (
+        size.width !== mapping.figmaWidth ||
+        size.height !== mapping.figmaHeight
+      ) {
+        throw new MimicryError(
+          "CACHE_DIMENSION_MISMATCH",
+          `Story "${mapping.storyId}" cache dimensions mismatch: expected ${mapping.figmaWidth}x${mapping.figmaHeight}, got ${size.width}x${size.height}`
+        );
+      }
     }
   }
 

@@ -10,6 +10,7 @@ import {
   sanitizeStoryId
 } from "../../src/core/cache.js";
 import { MimicryError } from "../../src/core/errors.js";
+import { pngFixtures } from "../fixtures/png/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tempCacheDir = path.join(__dirname, "../../node_modules/.tmp-cache");
@@ -152,6 +153,88 @@ describe("CacheService", () => {
         new MimicryError(
           "INVALID_ARGUMENT",
           'Invalid asset name: "unauthorized.txt". Only figma.png, story.png, diff.png, and heatmap.png are allowed.'
+        )
+      );
+    });
+  });
+
+  describe("validateStrictCache", () => {
+    it("should fail when figmaImagePath is missing", async () => {
+      await expect(
+        service.validateStrictCache({
+          storyId: "btn-test",
+          figmaUrl: "https://figma.com",
+          fileKey: "FILE",
+          nodeId: "1:2"
+        })
+      ).rejects.toThrowError(
+        new MimicryError(
+          "MISSING_CACHE_PATH",
+          'Story "btn-test" is missing figmaImagePath in registry'
+        )
+      );
+    });
+
+    it("should fail when the cached figma image file is missing", async () => {
+      await expect(
+        service.validateStrictCache({
+          storyId: "btn-test",
+          figmaUrl: "https://figma.com",
+          fileKey: "FILE",
+          nodeId: "1:2",
+          figmaImagePath: path.join(tempCacheDir, "missing.png")
+        })
+      ).rejects.toThrowError(
+        new MimicryError(
+          "MISSING_CACHE_FILE",
+          `Story "btn-test" is missing cached Figma image at ${path.join(
+            tempCacheDir,
+            "missing.png"
+          )}`
+        )
+      );
+    });
+
+    it("should fail when the cache hash does not match", async () => {
+      const figmaImagePath = await service.writeFigmaImage(
+        "btn-test",
+        await fs.readFile(pngFixtures.identicalBase.path)
+      );
+
+      await expect(
+        service.validateStrictCache({
+          storyId: "btn-test",
+          figmaUrl: "https://figma.com",
+          fileKey: "FILE",
+          nodeId: "1:2",
+          figmaImagePath,
+          figmaImageHash: "sha256:deadbeef"
+        })
+      ).rejects.toThrowError(
+        /Story "btn-test" cache hash mismatch: expected sha256:deadbeef, got /
+      );
+    });
+
+    it("should fail when the cache dimensions do not match", async () => {
+      const figmaImagePath = await service.writeFigmaImage(
+        "btn-test",
+        await fs.readFile(pngFixtures.sizeLarge.path)
+      );
+
+      await expect(
+        service.validateStrictCache({
+          storyId: "btn-test",
+          figmaUrl: "https://figma.com",
+          fileKey: "FILE",
+          nodeId: "1:2",
+          figmaImagePath,
+          figmaWidth: 2,
+          figmaHeight: 2
+        })
+      ).rejects.toThrowError(
+        new MimicryError(
+          "CACHE_DIMENSION_MISMATCH",
+          'Story "btn-test" cache dimensions mismatch: expected 2x2, got 3x2'
         )
       );
     });
