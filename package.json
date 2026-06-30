@@ -62,7 +62,10 @@
     "test": "vitest run",
     "test:unit": "vitest run --dir test/unit",
     "test:integration": "vitest run --dir test/integration",
-    "test:e2e": "vitest run --dir test/e2e"
+    "test:e2e": "vitest run --dir test/e2e",
+    "fixture:install": "npm install --prefix test/fixtures/storybook",
+    "fixture:storybook": "npm run --prefix test/fixtures/storybook storybook",
+    "fixture:build-storybook": "npm run --prefix test/fixtures/storybook build-storybook"
   },
   "lint-staged": {
     "*.{json,md,yml,yaml}": [
