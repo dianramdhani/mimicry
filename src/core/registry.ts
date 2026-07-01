@@ -10,9 +10,25 @@ import { MimicryError } from "./errors.js";
 import { parseFigmaUrl } from "./parseFigmaUrl.js";
 
 export class RegistryService {
+  private queue: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly registryPath: string) {}
 
+  private async runQueued<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(fn);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
   async read(): Promise<MimicryRegistry> {
+    return this.runQueued(() => this.internalRead());
+  }
+
+  async write(registry: MimicryRegistry): Promise<void> {
+    return this.runQueued(() => this.internalWrite(registry));
+  }
+
+  private async internalRead(): Promise<MimicryRegistry> {
     try {
       const content = await fs.readFile(this.registryPath, "utf-8");
       const parsed = JSON.parse(content);
@@ -32,7 +48,7 @@ export class RegistryService {
           version: 1,
           stories: {}
         };
-        await this.write(defaultReg);
+        await this.internalWrite(defaultReg);
         return defaultReg;
       }
       throw new MimicryError(
@@ -44,7 +60,7 @@ export class RegistryService {
     }
   }
 
-  async write(registry: MimicryRegistry): Promise<void> {
+  private async internalWrite(registry: MimicryRegistry): Promise<void> {
     const dir = path.dirname(this.registryPath);
     await fs.mkdir(dir, { recursive: true });
 
