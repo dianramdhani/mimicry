@@ -65,6 +65,11 @@ const previewModes: PreviewMode[] = [
 ];
 
 const defaultPreviewMode: PreviewMode = "side-by-side";
+const defaultPreviewState = {
+  zoom: 1,
+  overlayOpacity: 0.5,
+  heatmapOpacity: 0.65
+};
 
 export function loadPreviewModePreference(
   storage: Pick<Storage, "getItem"> | undefined = getLocalStorage()
@@ -127,6 +132,150 @@ export async function requestMimicryEndpoint<T>(
   }
 
   return payload.data;
+}
+
+export function buildAssetUrl(assetPath: string | undefined) {
+  return assetPath
+    ? `/mimicry/asset?path=${encodeURIComponent(assetPath)}`
+    : undefined;
+}
+
+export function PreviewCanvas({
+  mode,
+  compareResult,
+  mapping,
+  zoom = defaultPreviewState.zoom,
+  overlayOpacity = defaultPreviewState.overlayOpacity,
+  heatmapOpacity = defaultPreviewState.heatmapOpacity
+}: {
+  mode: PreviewMode;
+  compareResult?: CompareResult;
+  mapping?: StoryFigmaMapping;
+  zoom?: number;
+  overlayOpacity?: number;
+  heatmapOpacity?: number;
+}) {
+  const figmaUrl = buildAssetUrl(
+    compareResult?.figmaImage ?? mapping?.figmaImagePath
+  );
+  const storyUrl = buildAssetUrl(compareResult?.storyImage);
+  const diffUrl = buildAssetUrl(compareResult?.diffImage);
+  const heatmapUrl = buildAssetUrl(compareResult?.heatmapImage);
+
+  const imageStyle = {
+    ...styles.previewImage,
+    transform: `scale(${zoom})`
+  };
+
+  if (mode === "diff") {
+    return (
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        {diffUrl ? (
+          <img alt="Visual diff" src={diffUrl} style={imageStyle} />
+        ) : (
+          <PreviewEmptyState label="Diff image is not available." />
+        )}
+      </section>
+    );
+  }
+
+  if (mode === "heatmap") {
+    return (
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        {storyUrl && heatmapUrl ? (
+          <div style={styles.overlayStage}>
+            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+            <img
+              alt="Heatmap overlay"
+              src={heatmapUrl}
+              style={{
+                ...imageStyle,
+                ...styles.overlayImage,
+                opacity: heatmapOpacity
+              }}
+            />
+          </div>
+        ) : (
+          <PreviewEmptyState label="Heatmap image is not available." />
+        )}
+      </section>
+    );
+  }
+
+  if (mode === "overlay") {
+    return (
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        {storyUrl && figmaUrl ? (
+          <div style={styles.overlayStage}>
+            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+            <img
+              alt="Figma overlay"
+              src={figmaUrl}
+              style={{
+                ...imageStyle,
+                ...styles.overlayImage,
+                opacity: overlayOpacity
+              }}
+            />
+          </div>
+        ) : (
+          <PreviewEmptyState label="Overlay images are not available." />
+        )}
+      </section>
+    );
+  }
+
+  if (mode === "slider") {
+    return (
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        {storyUrl && figmaUrl ? (
+          <div style={styles.sliderStage}>
+            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+            <div style={styles.sliderBefore}>
+              <img alt="Figma before" src={figmaUrl} style={imageStyle} />
+            </div>
+          </div>
+        ) : (
+          <PreviewEmptyState label="Slider images are not available." />
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+      {figmaUrl || storyUrl ? (
+        <div style={styles.sideBySide}>
+          {figmaUrl ? (
+            <figure style={styles.figure}>
+              <img alt="Figma reference" src={figmaUrl} style={imageStyle} />
+              <figcaption style={styles.caption}>Figma</figcaption>
+            </figure>
+          ) : (
+            <PreviewEmptyState label="Figma image is not available." />
+          )}
+          {storyUrl ? (
+            <figure style={styles.figure}>
+              <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+              <figcaption style={styles.caption}>Story</figcaption>
+            </figure>
+          ) : (
+            <PreviewEmptyState label="Story screenshot is not available." />
+          )}
+        </div>
+      ) : (
+        <PreviewEmptyState label="Preview images are not available." />
+      )}
+    </section>
+  );
+}
+
+function PreviewEmptyState({ label }: { label: string }) {
+  return (
+    <div aria-label="Mimicry preview empty state" style={styles.emptyPreview}>
+      {label}
+    </div>
+  );
 }
 
 export function StatusSummary({
@@ -222,6 +371,17 @@ export function MimicryPanel({
     initialState?.previewState?.mode
       ? initialState.previewState.mode
       : loadPreviewModePreference()
+  );
+  const [zoom, setZoom] = useState(
+    initialState?.previewState?.zoom ?? defaultPreviewState.zoom
+  );
+  const [overlayOpacity, setOverlayOpacity] = useState(
+    initialState?.previewState?.overlayOpacity ??
+      defaultPreviewState.overlayOpacity
+  );
+  const [heatmapOpacity, setHeatmapOpacity] = useState(
+    initialState?.previewState?.heatmapOpacity ??
+      defaultPreviewState.heatmapOpacity
   );
 
   useEffect(() => {
@@ -355,6 +515,15 @@ export function MimicryPanel({
         </button>
       </div>
 
+      <PreviewCanvas
+        compareResult={compareResult}
+        heatmapOpacity={heatmapOpacity}
+        mapping={mapping}
+        mode={previewMode}
+        overlayOpacity={overlayOpacity}
+        zoom={zoom}
+      />
+
       <details
         onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
         open={advancedOpen}
@@ -377,6 +546,49 @@ export function MimicryPanel({
               </option>
             ))}
           </select>
+        </label>
+        <label style={styles.label}>
+          Zoom
+          <input
+            aria-label="Preview zoom"
+            max={2}
+            min={0.5}
+            onChange={(event) => setZoom(Number(event.currentTarget.value))}
+            step={0.1}
+            style={styles.input}
+            type="range"
+            value={zoom}
+          />
+        </label>
+        <label style={styles.label}>
+          Overlay opacity
+          <input
+            aria-label="Overlay opacity"
+            max={1}
+            min={0}
+            onChange={(event) =>
+              setOverlayOpacity(Number(event.currentTarget.value))
+            }
+            step={0.05}
+            style={styles.input}
+            type="range"
+            value={overlayOpacity}
+          />
+        </label>
+        <label style={styles.label}>
+          Heatmap opacity
+          <input
+            aria-label="Heatmap opacity"
+            max={1}
+            min={0}
+            onChange={(event) =>
+              setHeatmapOpacity(Number(event.currentTarget.value))
+            }
+            step={0.05}
+            style={styles.input}
+            type="range"
+            value={heatmapOpacity}
+          />
         </label>
       </details>
     </section>
@@ -418,6 +630,28 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "12px",
     padding: "2px 6px"
   },
+  canvas: {
+    border: "1px solid #ddd",
+    borderRadius: "6px",
+    marginTop: "16px",
+    minHeight: "180px",
+    overflow: "hidden",
+    padding: "12px"
+  },
+  caption: {
+    color: "#555",
+    fontSize: "12px",
+    marginTop: "6px",
+    textAlign: "center"
+  },
+  emptyPreview: {
+    alignItems: "center",
+    color: "#555",
+    display: "flex",
+    minHeight: "156px",
+    justifyContent: "center",
+    textAlign: "center"
+  },
   error: {
     color: "#b42318",
     margin: "8px 0 0"
@@ -426,6 +660,10 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     gap: "8px",
     marginTop: "12px"
+  },
+  figure: {
+    margin: 0,
+    minWidth: 0
   },
   header: {
     alignItems: "center",
@@ -452,11 +690,42 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#555",
     margin: "6px 0 0"
   },
+  overlayImage: {
+    inset: 0,
+    position: "absolute"
+  },
+  overlayStage: {
+    display: "grid",
+    placeItems: "center",
+    position: "relative"
+  },
   panel: {
     boxSizing: "border-box",
     fontFamily: "sans-serif",
     minHeight: "100%",
     padding: "16px"
+  },
+  previewImage: {
+    display: "block",
+    height: "auto",
+    maxWidth: "100%",
+    transformOrigin: "center"
+  },
+  sideBySide: {
+    display: "grid",
+    gap: "12px",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))"
+  },
+  sliderBefore: {
+    inset: 0,
+    overflow: "hidden",
+    position: "absolute",
+    width: "50%"
+  },
+  sliderStage: {
+    display: "grid",
+    placeItems: "center",
+    position: "relative"
   },
   statusRow: {
     alignItems: "center",

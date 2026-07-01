@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  buildAssetUrl,
   loadPreviewModePreference,
   MimicryPanel,
+  PreviewCanvas,
   requestMimicryEndpoint,
   resolvePanelStatus,
   savePreviewModePreference,
@@ -32,7 +34,11 @@ const passedCompare: CompareResult = {
   status: "passed",
   source: "cache",
   passed: true,
-  similarity: 99.5
+  similarity: 99.5,
+  figmaImage: "components-button--primary/figma.png",
+  storyImage: "components-button--primary/story.png",
+  diffImage: "components-button--primary/diff.png",
+  heatmapImage: "components-button--primary/heatmap.png"
 };
 
 describe("MimicryPanel UI", () => {
@@ -92,6 +98,76 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Compare");
     expect(html).toContain("Advanced");
     expect(html).toContain("Preview mode");
+    expect(html).toContain("<details");
+  });
+
+  it("builds asset endpoint URLs for preview images", () => {
+    expect(buildAssetUrl("story/id/figma.png")).toBe(
+      "/mimicry/asset?path=story%2Fid%2Ffigma.png"
+    );
+    expect(buildAssetUrl(undefined)).toBeUndefined();
+  });
+
+  it("renders side-by-side preview images through the asset endpoint", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "side-by-side",
+        mapping: cachedMapping,
+        compareResult: passedCompare
+      })
+    );
+
+    expect(html).toContain("/mimicry/asset?path=");
+    expect(html).toContain("Figma reference");
+    expect(html).toContain("Story screenshot");
+    expect(html).not.toContain('src="components-button--primary');
+  });
+
+  it("renders overlay and slider preview modes", () => {
+    const overlay = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "overlay",
+        compareResult: passedCompare,
+        overlayOpacity: 0.4
+      })
+    );
+    const slider = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "slider",
+        compareResult: passedCompare
+      })
+    );
+
+    expect(overlay).toContain("Figma overlay");
+    expect(overlay).toContain("opacity:0.4");
+    expect(slider).toContain("Figma before");
+  });
+
+  it("renders diff and heatmap modes with empty states for missing assets", () => {
+    const diff = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "diff",
+        compareResult: passedCompare
+      })
+    );
+    const heatmap = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "heatmap",
+        compareResult: passedCompare,
+        heatmapOpacity: 0.75
+      })
+    );
+    const missingDiff = renderToStaticMarkup(
+      React.createElement(PreviewCanvas, {
+        mode: "diff",
+        compareResult: { ...passedCompare, diffImage: undefined }
+      })
+    );
+
+    expect(diff).toContain("Visual diff");
+    expect(heatmap).toContain("Heatmap overlay");
+    expect(heatmap).toContain("opacity:0.75");
+    expect(missingDiff).toContain("Diff image is not available.");
   });
 
   it("stores preview mode preference in localStorage-compatible storage", () => {
