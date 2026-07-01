@@ -14,5 +14,12 @@ export default defineConfig({
   clean: true,
   splitting: false,
   target: "node20",
-  external: ["playwright", "playwright-core", "jiti", "pixelmatch"]
+  external: [
+    "playwright",
+    "playwright-core",
+    "jiti",
+    "pixelmatch",
+    "react",
+    "@storybook/manager-api"
+  ]
 });
