@@ -72,9 +72,16 @@ function createMimicryVitePlugin(
   return {
     name: "storybook-addon-mimicry:middleware",
     configureServer(server: MimicryMiddlewareAdapter) {
-      return middleware.apply(server);
+      return applyMimicryViteMiddleware(server, middleware);
     }
   };
+}
+
+export async function applyMimicryViteMiddleware(
+  server: MimicryMiddlewareAdapter,
+  middleware: MimicryMiddlewareRegistration
+) {
+  await middleware.apply(server);
 }
 
 export async function managerEntries(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyMimicryViteMiddleware,
   createMimicryPreset,
   managerEntries,
   previewAnnotations,
@@ -103,6 +104,31 @@ describe("preset", () => {
     expect(calls[0]).toMatchObject({
       method: "get",
       path: "/mimicry/status"
+    });
+  });
+
+  it("applies middleware through the Vite server adapter bridge", async () => {
+    const registration = await registerMimicryMiddleware({
+      projectRoot: "/tmp/project"
+    });
+
+    const calls: Array<{ method: string; path: string }> = [];
+    const server = {
+      use: () => undefined,
+      get(path: string) {
+        calls.push({ method: "get", path });
+      },
+      post(path: string) {
+        calls.push({ method: "post", path });
+      }
+    };
+
+    await applyMimicryViteMiddleware(server, registration);
+
+    expect(calls).toHaveLength(6);
+    expect(calls.at(-1)).toEqual({
+      method: "get",
+      path: "/mimicry/registry"
     });
   });
 });
