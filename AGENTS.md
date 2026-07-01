@@ -2,8 +2,8 @@
 
 ## Scope
 
-- Main package lives in `mimicry/`.
-- Keep changes scoped to `mimicry/` unless the task explicitly requires repo-root files such as this document.
+- The repository root is the package root. All project files, specifications, and configurations reside here.
+- Keep changes clean, explicit, and scoped to the task requirements.
 
 ## Tooling
 

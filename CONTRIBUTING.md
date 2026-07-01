@@ -1,10 +1,10 @@
 # Contributing
 
-This package follows the repository rules defined in the root `AGENTS.md`.
+This package follows the repository rules defined in `AGENTS.md`.
 
 ## Scope
 
-- Keep changes scoped to `mimicry/` unless a task explicitly requires repo-root files.
+- All changes are made directly within this repository.
 - Prefer small, explicit, file-by-file changes.
 - Keep the package publishable as a standalone npm package.
 
