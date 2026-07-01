@@ -10,12 +10,13 @@ import {
 
 describe("preset", () => {
   it("returns package subpath entries for manager and preview", async () => {
-    await expect(managerEntries()).resolves.toEqual([
-      "storybook-addon-mimicry/manager"
-    ]);
-    await expect(previewAnnotations()).resolves.toEqual([
-      "storybook-addon-mimicry/preview"
-    ]);
+    const manager = await managerEntries();
+    expect(manager).toHaveLength(1);
+    expect(manager[0].endsWith("manager.js")).toBe(true);
+
+    const preview = await previewAnnotations();
+    expect(preview).toHaveLength(1);
+    expect(preview[0].endsWith("preview.js")).toBe(true);
   });
 
   it("registers middleware endpoints with the configured project root", async () => {
@@ -44,10 +45,9 @@ describe("preset", () => {
       storybookVersion: 7
     });
 
-    expect(preset.addons).toEqual([
-      "storybook-addon-mimicry/manager",
-      "storybook-addon-mimicry/preview"
-    ]);
+    expect(preset.addons).toHaveLength(2);
+    expect(preset.addons[0].endsWith("manager.js")).toBe(true);
+    expect(preset.addons[1].endsWith("preview.js")).toBe(true);
     expect(preset.features.buildStoriesJson).toBe(true);
     expect(preset.middleware.storybookVersion).toBe(7);
     const viteConfig = await preset.viteFinal({}, { storybookVersion: 7 });

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 import { CacheService } from "./core/cache.js";
@@ -68,8 +69,15 @@ export interface MimicryPreset {
   middleware: MimicryMiddlewareRegistration;
 }
 
-const managerEntry = "storybook-addon-mimicry/manager";
-const previewEntry = "storybook-addon-mimicry/preview";
+const managerEntry =
+  typeof __dirname !== "undefined"
+    ? path.resolve(__dirname, "./manager.js")
+    : createRequire(import.meta.url).resolve("./manager.js");
+
+const previewEntry =
+  typeof __dirname !== "undefined"
+    ? path.resolve(__dirname, "./preview.js")
+    : createRequire(import.meta.url).resolve("./preview.js");
 
 function createRouteDefinitions(): MimicryRouteDefinition[] {
   return [
