@@ -20,6 +20,9 @@ export default defineConfig({
     "jiti",
     "pixelmatch",
     "react",
+    "react/jsx-runtime",
+    "react-dom",
+    "react-dom/client",
     "@storybook/manager-api"
   ]
 });
