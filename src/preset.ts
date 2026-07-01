@@ -79,16 +79,14 @@ const previewEntry =
     ? path.resolve(__dirname, "./preview.js")
     : createRequire(import.meta.url).resolve("./preview.js");
 
-function createRouteDefinitions(): MimicryRouteDefinition[] {
-  return [
-    { method: "GET", path: "/mimicry/status" },
-    { method: "POST", path: "/mimicry/link" },
-    { method: "POST", path: "/mimicry/sync" },
-    { method: "POST", path: "/mimicry/compare" },
-    { method: "GET", path: "/mimicry/asset" },
-    { method: "GET", path: "/mimicry/registry" }
-  ];
-}
+const ROUTE_DEFINITIONS: MimicryRouteDefinition[] = [
+  { method: "GET", path: "/mimicry/status" },
+  { method: "POST", path: "/mimicry/link" },
+  { method: "POST", path: "/mimicry/sync" },
+  { method: "POST", path: "/mimicry/compare" },
+  { method: "GET", path: "/mimicry/asset" },
+  { method: "GET", path: "/mimicry/registry" }
+];
 
 function createMimicryVitePlugin(
   middleware: MimicryMiddlewareRegistration
@@ -257,7 +255,7 @@ export async function registerMimicryMiddleware(
   }
 
   const config = await loadConfig({ cwd: projectRoot });
-  const routes = createRouteDefinitions();
+  const routes = ROUTE_DEFINITIONS;
   const resolvedProjectRoot = path.resolve(projectRoot);
   const cacheService = new CacheService(
     path.resolve(resolvedProjectRoot, config.cacheDir)

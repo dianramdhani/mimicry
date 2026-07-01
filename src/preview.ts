@@ -29,11 +29,9 @@ export function defineMimicryParameters(
 export function getMimicryPreviewParameters(
   parametersInput: MimicryStoryParameters | undefined
 ): MimicryPreviewParameters | undefined {
-  if (!parametersInput?.mimicry) {
-    return undefined;
-  }
-
-  return sanitizeMimicryPreviewParameters(parametersInput.mimicry);
+  return parametersInput?.mimicry
+    ? sanitizeMimicryPreviewParameters(parametersInput.mimicry)
+    : undefined;
 }
 
 function sanitizeMimicryPreviewParameters(

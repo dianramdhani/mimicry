@@ -54,19 +54,13 @@ export function redactSecrets(value: string) {
 }
 
 export function toSafeMessage(error: unknown) {
-  if (error instanceof MimicryError) {
-    return redactSecrets(error.message);
-  }
-
-  if (error instanceof Error) {
-    return redactSecrets(error.message || "Unexpected error");
-  }
-
-  if (typeof error === "string") {
-    return redactSecrets(error);
-  }
-
-  return "Unexpected error";
+  const rawMessage =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "Unexpected error";
+  return redactSecrets(rawMessage || "Unexpected error");
 }
 
 export function normalizeError(
@@ -78,9 +72,7 @@ export function normalizeError(
   const message =
     error instanceof MimicryError ? toSafeMessage(error) : "Unexpected error";
 
-  if (!options.debug) {
-    return { code, message };
-  }
+  if (!options.debug) return { code, message };
 
   const stack =
     error instanceof Error && error.stack

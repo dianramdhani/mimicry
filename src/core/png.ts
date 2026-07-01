@@ -26,9 +26,8 @@ const crcTable = new Uint32Array(256).map((_, index) => {
 });
 
 function assertPngSignature(buffer: Buffer) {
-  if (!buffer.subarray(0, 8).equals(pngSignature)) {
+  if (!buffer.subarray(0, 8).equals(pngSignature))
     throw new Error("Invalid PNG signature");
-  }
 }
 
 function parsePngHeader(buffer: Buffer): ParsedPngHeader {
@@ -37,9 +36,8 @@ function parsePngHeader(buffer: Buffer): ParsedPngHeader {
   const chunkLength = buffer.readUInt32BE(8);
   const chunkType = buffer.subarray(12, 16).toString("ascii");
 
-  if (chunkType !== "IHDR" || chunkLength !== 13) {
+  if (chunkType !== "IHDR" || chunkLength !== 13)
     throw new Error("Invalid PNG header");
-  }
 
   return {
     width: buffer.readUInt32BE(16),
@@ -68,13 +66,8 @@ function crc32(buffer: Buffer) {
 }
 
 function bytesPerPixel(colorType: number) {
-  if (colorType === 2) {
-    return 3;
-  }
-
-  if (colorType === 6) {
-    return 4;
-  }
+  if (colorType === 2) return 3;
+  if (colorType === 6) return 4;
 
   throw new Error(`Unsupported PNG color type: ${colorType}`);
 }
@@ -88,9 +81,8 @@ function unfilterScanlines(
   const stride = width * pixelBytes;
   const rowLength = stride + 1;
 
-  if (inflated.length !== rowLength * height) {
+  if (inflated.length !== rowLength * height)
     throw new Error("Unexpected PNG data length");
-  }
 
   const raw = Buffer.alloc(stride * height);
 
@@ -111,20 +103,15 @@ function unfilterScanlines(
       const up = previous[column];
       const upLeft = column >= pixelBytes ? previous[column - pixelBytes] : 0;
 
-      if (filter === 0) {
-        target[column] = source[column];
-      } else if (filter === 1) {
-        target[column] = (source[column] + left) & 0xff;
-      } else if (filter === 2) {
-        target[column] = (source[column] + up) & 0xff;
-      } else if (filter === 3) {
+      if (filter === 0) target[column] = source[column];
+      else if (filter === 1) target[column] = (source[column] + left) & 0xff;
+      else if (filter === 2) target[column] = (source[column] + up) & 0xff;
+      else if (filter === 3)
         target[column] = (source[column] + Math.floor((left + up) / 2)) & 0xff;
-      } else if (filter === 4) {
+      else if (filter === 4)
         target[column] =
           (source[column] + paethPredictor(left, up, upLeft)) & 0xff;
-      } else {
-        throw new Error(`Unsupported PNG filter type: ${filter}`);
-      }
+      else throw new Error(`Unsupported PNG filter type: ${filter}`);
     }
   }
 
@@ -137,14 +124,8 @@ function paethPredictor(left: number, up: number, upLeft: number) {
   const upDistance = Math.abs(prediction - up);
   const upLeftDistance = Math.abs(prediction - upLeft);
 
-  if (leftDistance <= upDistance && leftDistance <= upLeftDistance) {
-    return left;
-  }
-
-  if (upDistance <= upLeftDistance) {
-    return up;
-  }
-
+  if (leftDistance <= upDistance && leftDistance <= upLeftDistance) return left;
+  if (upDistance <= upLeftDistance) return up;
   return upLeft;
 }
 
@@ -158,20 +139,13 @@ function collectIdat(buffer: Buffer) {
     const dataStart = offset + 8;
     const dataEnd = dataStart + length;
 
-    if (type === "IDAT") {
-      idatChunks.push(buffer.subarray(dataStart, dataEnd));
-    }
-
-    if (type === "IEND") {
-      break;
-    }
+    if (type === "IDAT") idatChunks.push(buffer.subarray(dataStart, dataEnd));
+    if (type === "IEND") break;
 
     offset = dataEnd + 4;
   }
 
-  if (idatChunks.length === 0) {
-    throw new Error("PNG is missing IDAT data");
-  }
+  if (idatChunks.length === 0) throw new Error("PNG is missing IDAT data");
 
   return Buffer.concat(idatChunks);
 }
@@ -212,13 +186,10 @@ export async function readPng(filePath: string): Promise<PngImage> {
   const buffer = await fs.readFile(filePath);
   const header = parsePngHeader(buffer);
 
-  if (header.bitDepth !== 8) {
+  if (header.bitDepth !== 8)
     throw new Error(`Unsupported PNG bit depth: ${header.bitDepth}`);
-  }
-
-  if (header.interlaceMethod !== 0) {
+  if (header.interlaceMethod !== 0)
     throw new Error("Unsupported interlaced PNG");
-  }
 
   const pixelBytes = bytesPerPixel(header.colorType);
   const inflated = inflateSync(collectIdat(buffer));
@@ -237,9 +208,8 @@ export async function readPng(filePath: string): Promise<PngImage> {
 }
 
 export async function writePng(filePath: string, image: PngImage) {
-  if (image.data.length !== image.width * image.height * 4) {
+  if (image.data.length !== image.width * image.height * 4)
     throw new Error("PNG data length must be width * height * 4");
-  }
 
   const rows: Buffer[] = [];
   for (let row = 0; row < image.height; row += 1) {

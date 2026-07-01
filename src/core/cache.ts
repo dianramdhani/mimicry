@@ -5,6 +5,8 @@ import type { StoryFigmaMapping } from "../types/index.js";
 import { MimicryError } from "./errors.js";
 import { inspectPng, sha256File } from "./png.js";
 
+const ASSET_WHITELIST = ["figma.png", "story.png", "diff.png", "heatmap.png"];
+
 export function sanitizeStoryId(storyId: string): string {
   return storyId.replace(/[^a-zA-Z0-9-_]/g, "_");
 }
@@ -31,9 +33,8 @@ export function resolveSafeAssetPath(
   }
 
   const basename = path.basename(resolved);
-  const whitelist = ["figma.png", "story.png", "diff.png", "heatmap.png"];
 
-  if (!whitelist.includes(basename)) {
+  if (!ASSET_WHITELIST.includes(basename)) {
     throw new MimicryError(
       "INVALID_ARGUMENT",
       `Invalid asset name: "${basename}". Only figma.png, story.png, diff.png, and heatmap.png are allowed.`
@@ -43,10 +44,6 @@ export function resolveSafeAssetPath(
   return resolved;
 }
 
-function normalizeSha256(value: string): string {
-  return value.startsWith("sha256:") ? value.slice("sha256:".length) : value;
-}
-
 export class CacheService {
   constructor(private readonly cacheDir: string) {}
 
@@ -54,20 +51,24 @@ export class CacheService {
     return path.join(this.cacheDir, sanitizeStoryId(storyId));
   }
 
+  private getImagePath(storyId: string, filename: string): string {
+    return path.join(this.getStoryCacheDir(storyId), filename);
+  }
+
   getFigmaImagePath(storyId: string): string {
-    return path.join(this.getStoryCacheDir(storyId), "figma.png");
+    return this.getImagePath(storyId, "figma.png");
   }
 
   getStoryImagePath(storyId: string): string {
-    return path.join(this.getStoryCacheDir(storyId), "story.png");
+    return this.getImagePath(storyId, "story.png");
   }
 
   getDiffImagePath(storyId: string): string {
-    return path.join(this.getStoryCacheDir(storyId), "diff.png");
+    return this.getImagePath(storyId, "diff.png");
   }
 
   getHeatmapImagePath(storyId: string): string {
-    return path.join(this.getStoryCacheDir(storyId), "heatmap.png");
+    return this.getImagePath(storyId, "heatmap.png");
   }
 
   async hasFigmaImage(storyId: string): Promise<boolean> {
@@ -103,7 +104,8 @@ export class CacheService {
 
     if (mapping.figmaImageHash) {
       const actualHash = await sha256File(resolvedPath);
-      if (actualHash !== normalizeSha256(mapping.figmaImageHash)) {
+      const expectedHash = mapping.figmaImageHash.replace(/^sha256:/, "");
+      if (actualHash !== expectedHash) {
         throw new MimicryError(
           "CACHE_HASH_MISMATCH",
           `Story "${mapping.storyId}" cache hash mismatch: expected ${mapping.figmaImageHash}, got ${actualHash}`

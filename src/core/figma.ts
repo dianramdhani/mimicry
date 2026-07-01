@@ -29,12 +29,8 @@ export class FigmaClient {
       );
     }
     this.token = token;
-    this.maxRetries =
-      typeof options.maxRetries === "number" ? options.maxRetries : 3;
-    this.initialDelayMs =
-      typeof options.initialDelayMs === "number"
-        ? options.initialDelayMs
-        : 1000;
+    this.maxRetries = options.maxRetries ?? 3;
+    this.initialDelayMs = options.initialDelayMs ?? 1000;
     this.baseUrl =
       options.baseUrl ||
       process.env.FIGMA_API_BASE_URL ||
@@ -56,9 +52,7 @@ export class FigmaClient {
     while (true) {
       try {
         const response = await fetch(url, { headers });
-        if (response.ok) {
-          return response;
-        }
+        if (response.ok) return response;
 
         const status = response.status;
         const shouldRetry = [429, 500, 502, 503, 504].includes(status);
@@ -70,13 +64,12 @@ export class FigmaClient {
         }
 
         // Handle specific unauthorized error
-        if (status === 401 || status === 403) {
+        if (status === 401 || status === 403)
           throw new MimicryError(
             "FIGMA_API_ERROR",
             `Unauthorized: Invalid or expired FIGMA_TOKEN. (Status ${status})`,
             { status }
           );
-        }
 
         // Non-retryable error
         let errorMsg = `Figma API request failed with status ${status}`;
@@ -91,10 +84,7 @@ export class FigmaClient {
 
         throw new MimicryError("FIGMA_API_ERROR", errorMsg, { status });
       } catch (err) {
-        if (err instanceof MimicryError) {
-          throw err;
-        }
-
+        if (err instanceof MimicryError) throw err;
         if (attempt < this.maxRetries) {
           const delayMs = this.initialDelayMs * Math.pow(2, attempt);
           await sleep(delayMs);

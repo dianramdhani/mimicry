@@ -34,27 +34,15 @@ export class CompareService {
 
     const strictCache = this.config.strictCache ?? false;
 
-    // Validate missing cache / run strict validation
     if (strictCache) {
       try {
         await this.cacheService.validateStrictCache(mapping);
       } catch (err) {
         const code = err instanceof MimicryError ? err.code : undefined;
-        if (
-          code === "MISSING_CACHE" ||
-          code === "MISSING_CACHE_FILE" ||
-          code === "MISSING_CACHE_PATH"
-        ) {
-          return {
-            storyId,
-            status: "missing-cache",
-            source: "cache",
-            error: err instanceof Error ? err.message : String(err)
-          };
-        }
+        const isMissing = code?.startsWith("MISSING_CACHE");
         return {
           storyId,
-          status: "error",
+          status: isMissing ? "missing-cache" : "error",
           source: "cache",
           error: err instanceof Error ? err.message : String(err)
         };

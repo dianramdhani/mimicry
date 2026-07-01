@@ -40,9 +40,7 @@ export class RegistryService {
       }
       return parsed as MimicryRegistry;
     } catch (error) {
-      if (error instanceof MimicryError) {
-        throw error;
-      }
+      if (error instanceof MimicryError) throw error;
       if (error && (error as NodeJS.ErrnoException).code === "ENOENT") {
         const defaultReg: MimicryRegistry = {
           version: 1,
@@ -127,12 +125,11 @@ export class RegistryService {
     const registry = await this.read();
     const existing = registry.stories[storyId];
 
-    if (!existing) {
+    if (!existing)
       throw new MimicryError(
         "STORY_NOT_LINKED",
         `Story "${storyId}" has not been linked to Figma yet.`
       );
-    }
 
     const updated: StoryFigmaMapping = {
       ...existing,

@@ -43,10 +43,7 @@ export interface CreateEndpointHandlersOptions {
 function getSingleQueryValue(
   value: string | string[] | undefined
 ): string | undefined {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-  return value;
+  return Array.isArray(value) ? value[0] : value;
 }
 
 function toErrorResponse(error: unknown) {

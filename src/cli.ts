@@ -32,9 +32,11 @@ export function getExitCode(error: unknown): number {
     const err = error as { code: string };
     if (err.code.startsWith("commander.")) {
       if (
-        err.code === "commander.help" ||
-        err.code === "commander.helpDisplayed" ||
-        err.code === "commander.version"
+        [
+          "commander.help",
+          "commander.helpDisplayed",
+          "commander.version"
+        ].includes(err.code)
       ) {
         return 0;
       }
@@ -83,10 +85,8 @@ export function formatError(error: unknown): { code: string; message: string } {
   if (error instanceof MimicryError) {
     return { code: error.code, message: error.message };
   }
-  if (error instanceof Error) {
-    return { code: "UNEXPECTED_ERROR", message: error.message };
-  }
-  return { code: "UNEXPECTED_ERROR", message: String(error) };
+  const message = error instanceof Error ? error.message : String(error);
+  return { code: "UNEXPECTED_ERROR", message };
 }
 
 function printJson<T>(value: CliOutput<T>) {

@@ -14,37 +14,33 @@ export function normalizeNodeId(rawNodeId: string): string {
 export function parseFigmaUrl(url: string): ParsedFigmaUrl {
   try {
     const parsedUrl = new URL(url);
-    if (!parsedUrl.hostname.includes("figma.com")) {
+    if (!parsedUrl.hostname.includes("figma.com"))
       throw new MimicryError(
         "INVALID_FIGMA_URL",
         "Invalid Figma URL: hostname must contain figma.com"
       );
-    }
 
     const pathSegments = parsedUrl.pathname.split("/").filter(Boolean);
     const type = pathSegments[0];
-    if (type !== "design" && type !== "file" && type !== "proto") {
+    if (type !== "design" && type !== "file" && type !== "proto")
       throw new MimicryError(
         "INVALID_FIGMA_URL",
         "Invalid Figma URL: must be a design, file, or proto URL"
       );
-    }
 
     const fileKey = pathSegments[1];
-    if (!fileKey) {
+    if (!fileKey)
       throw new MimicryError(
         "INVALID_FIGMA_URL",
         "Invalid Figma URL: missing file key"
       );
-    }
 
     const nodeIdParam = parsedUrl.searchParams.get("node-id");
-    if (!nodeIdParam) {
+    if (!nodeIdParam)
       throw new MimicryError(
         "INVALID_FIGMA_URL",
         "Invalid Figma URL: missing node-id parameter"
       );
-    }
 
     const nodeId = normalizeNodeId(nodeIdParam);
 
@@ -54,9 +50,7 @@ export function parseFigmaUrl(url: string): ParsedFigmaUrl {
       originalUrl: url
     };
   } catch (error) {
-    if (error instanceof MimicryError) {
-      throw error;
-    }
+    if (error instanceof MimicryError) throw error;
     throw new MimicryError(
       "INVALID_FIGMA_URL",
       `Invalid Figma URL: ${error instanceof Error ? error.message : "Malformed URL"}`
