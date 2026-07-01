@@ -342,8 +342,29 @@ export async function viteFinal(
       ? (config.mimicry as Record<string, unknown>)
       : {};
 
+  const existingServer =
+    typeof config.server === "object" && config.server !== null
+      ? (config.server as Record<string, unknown>)
+      : {};
+  const existingWatch =
+    typeof existingServer.watch === "object" && existingServer.watch !== null
+      ? (existingServer.watch as Record<string, unknown>)
+      : {};
+  const existingIgnored = Array.isArray(existingWatch.ignored)
+    ? existingWatch.ignored
+    : existingWatch.ignored !== undefined
+      ? [existingWatch.ignored]
+      : [];
+
   return {
     ...config,
+    server: {
+      ...existingServer,
+      watch: {
+        ...existingWatch,
+        ignored: [...existingIgnored, "**/.mimicry/**"]
+      }
+    },
     plugins: [
       ...(Array.isArray(config.plugins) ? config.plugins : []),
       createMimicryVitePlugin(middleware)

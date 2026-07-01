@@ -6,6 +6,7 @@ export interface FigmaClientOptions {
   token?: string;
   maxRetries?: number;
   initialDelayMs?: number;
+  baseUrl?: string;
 }
 
 export interface FigmaClientLike {
@@ -17,6 +18,7 @@ export class FigmaClient {
   private readonly token: string;
   private readonly maxRetries: number;
   private readonly initialDelayMs: number;
+  private readonly baseUrl: string;
 
   constructor(options: FigmaClientOptions = {}) {
     const token = options.token || process.env.FIGMA_TOKEN;
@@ -33,6 +35,10 @@ export class FigmaClient {
       typeof options.initialDelayMs === "number"
         ? options.initialDelayMs
         : 1000;
+    this.baseUrl =
+      options.baseUrl ||
+      process.env.FIGMA_API_BASE_URL ||
+      "https://api.figma.com";
   }
 
   private async request(
@@ -108,7 +114,7 @@ export class FigmaClient {
     fileKey: string,
     nodeId: string
   ): Promise<{ name: string }> {
-    const url = `https://api.figma.com/v1/files/${fileKey}/nodes?ids=${nodeId}`;
+    const url = `${this.baseUrl}/v1/files/${fileKey}/nodes?ids=${nodeId}`;
     const response = await this.request(url);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data = (await response.json()) as any;
@@ -131,7 +137,7 @@ export class FigmaClient {
   }
 
   async getNodeImage(fileKey: string, nodeId: string): Promise<Buffer> {
-    const url = `https://api.figma.com/v1/images/${fileKey}?ids=${nodeId}&format=png`;
+    const url = `${this.baseUrl}/v1/images/${fileKey}?ids=${nodeId}&format=png`;
     const response = await this.request(url);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data = (await response.json()) as any;
