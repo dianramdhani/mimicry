@@ -142,6 +142,40 @@ export function buildAssetUrl(assetPath: string | undefined) {
     : undefined;
 }
 
+export function useAssetUrl(assetPath: string | undefined): string | undefined {
+  const initialUrl = buildAssetUrl(assetPath);
+  const [dataUrl, setDataUrl] = useState<string | undefined>(initialUrl);
+
+  useEffect(() => {
+    const nextUrl = buildAssetUrl(assetPath);
+    setDataUrl(nextUrl);
+
+    if (!assetPath) {
+      return;
+    }
+
+    let active = true;
+
+    requestMimicryEndpoint<{ path: string; contentBase64: string }>(
+      `/mimicry/asset?path=${encodeURIComponent(assetPath)}`
+    )
+      .then((data) => {
+        if (active) {
+          setDataUrl(`data:image/png;base64,${data.contentBase64}`);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load mimicry asset:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [assetPath]);
+
+  return dataUrl;
+}
+
 export function resolveParameterMetadataWarning(input: {
   mapping?: StoryFigmaMapping;
   previewParameters?: MimicryPreviewParameters;
@@ -182,12 +216,12 @@ export function PreviewCanvas({
   overlayOpacity?: number;
   heatmapOpacity?: number;
 }) {
-  const figmaUrl = buildAssetUrl(
+  const figmaUrl = useAssetUrl(
     compareResult?.figmaImage ?? mapping?.figmaImagePath
   );
-  const storyUrl = buildAssetUrl(compareResult?.storyImage);
-  const diffUrl = buildAssetUrl(compareResult?.diffImage);
-  const heatmapUrl = buildAssetUrl(compareResult?.heatmapImage);
+  const storyUrl = useAssetUrl(compareResult?.storyImage);
+  const diffUrl = useAssetUrl(compareResult?.diffImage);
+  const heatmapUrl = useAssetUrl(compareResult?.heatmapImage);
 
   const imageStyle = {
     ...styles.previewImage,
