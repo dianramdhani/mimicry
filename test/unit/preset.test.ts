@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   applyMimicryViteMiddleware,
@@ -112,23 +112,45 @@ describe("preset", () => {
       projectRoot: "/tmp/project"
     });
 
-    const calls: Array<{ method: string; path: string }> = [];
+    const registrations: Array<{
+      path: string;
+      handler: (
+        req: never,
+        res: never,
+        next: () => void
+      ) => Promise<void> | void;
+    }> = [];
     const server = {
-      use: () => undefined,
-      get(path: string) {
-        calls.push({ method: "get", path });
-      },
-      post(path: string) {
-        calls.push({ method: "post", path });
+      middlewares: {
+        use(path: string, handler: (typeof registrations)[number]["handler"]) {
+          registrations.push({ path, handler });
+        }
       }
     };
 
     await applyMimicryViteMiddleware(server, registration);
 
-    expect(calls).toHaveLength(6);
-    expect(calls.at(-1)).toEqual({
-      method: "get",
-      path: "/mimicry/registry"
-    });
+    expect(registrations.map((entry) => entry.path)).toEqual([
+      "/mimicry/status",
+      "/mimicry/link",
+      "/mimicry/sync",
+      "/mimicry/compare",
+      "/mimicry/asset",
+      "/mimicry/registry"
+    ]);
+
+    const next = vi.fn();
+    const response = {
+      setHeader: vi.fn(),
+      end: vi.fn(),
+      statusCode: 0
+    };
+    await registrations[0]?.handler(
+      { method: "POST", url: "/mimicry/status" } as never,
+      response as never,
+      next
+    );
+
+    expect(next).toHaveBeenCalledOnce();
   });
 });

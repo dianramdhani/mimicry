@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 
 import { CacheService } from "./core/cache.js";
@@ -11,6 +12,8 @@ import { ScreenshotService } from "./core/screenshot.js";
 import { SyncService } from "./core/sync.js";
 
 type EntryList = string[];
+type MimicryRouteHandler = (input?: unknown) => Promise<unknown> | unknown;
+type NextFunction = () => void;
 
 export interface MimicryPresetOptions {
   projectRoot?: string;
@@ -27,6 +30,19 @@ export interface MimicryMiddlewareAdapter {
   use(path: string, handler: unknown): void;
   get(path: string, handler: unknown): void;
   post(path: string, handler: unknown): void;
+}
+
+export interface MimicryViteServer {
+  middlewares: {
+    use(
+      path: string,
+      handler: (
+        req: IncomingMessage,
+        res: ServerResponse,
+        next: NextFunction
+      ) => Promise<void> | void
+    ): void;
+  };
 }
 
 export interface MimicryMiddlewareRegistration {
@@ -71,17 +87,139 @@ function createMimicryVitePlugin(
 ): Record<string, unknown> {
   return {
     name: "storybook-addon-mimicry:middleware",
-    configureServer(server: MimicryMiddlewareAdapter) {
+    configureServer(server: MimicryViteServer) {
       return applyMimicryViteMiddleware(server, middleware);
     }
   };
 }
 
 export async function applyMimicryViteMiddleware(
-  server: MimicryMiddlewareAdapter,
+  server: MimicryViteServer,
   middleware: MimicryMiddlewareRegistration
 ) {
-  await middleware.apply(server);
+  await middleware.apply(createViteMiddlewareAdapter(server));
+}
+
+function createViteMiddlewareAdapter(
+  server: MimicryViteServer
+): MimicryMiddlewareAdapter {
+  return {
+    use(path, handler) {
+      server.middlewares.use(
+        path,
+        createViteRouteHandler(undefined, handler as MimicryRouteHandler)
+      );
+    },
+    get(path, handler) {
+      server.middlewares.use(
+        path,
+        createViteRouteHandler("GET", handler as MimicryRouteHandler)
+      );
+    },
+    post(path, handler) {
+      server.middlewares.use(
+        path,
+        createViteRouteHandler("POST", handler as MimicryRouteHandler)
+      );
+    }
+  };
+}
+
+function createViteRouteHandler(
+  method: MimicryRouteDefinition["method"] | undefined,
+  handler: MimicryRouteHandler
+) {
+  return async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: NextFunction
+  ) => {
+    if (method && req.method !== method && req.method !== "OPTIONS") {
+      next();
+      return;
+    }
+
+    setJsonHeaders(res);
+
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    try {
+      const input =
+        method === "POST"
+          ? await readJsonBody(req)
+          : parseRequestQuery(req.url ?? "");
+      const result = await handler(input);
+      writeJsonResponse(res, result);
+    } catch (error) {
+      writeJsonResponse(res, toViteErrorResponse(error));
+    }
+  };
+}
+
+function setJsonHeaders(res: ServerResponse) {
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
+  res.setHeader("access-control-allow-headers", "content-type");
+}
+
+function parseRequestQuery(url: string) {
+  const searchParams = new URL(url, "http://localhost").searchParams;
+  const query: Record<string, string | string[]> = {};
+
+  for (const [key, value] of searchParams.entries()) {
+    const existing = query[key];
+    if (Array.isArray(existing)) {
+      existing.push(value);
+    } else if (existing !== undefined) {
+      query[key] = [existing, value];
+    } else {
+      query[key] = value;
+    }
+  }
+
+  return query;
+}
+
+async function readJsonBody(req: IncomingMessage) {
+  const chunks: Buffer[] = [];
+
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+
+  const body = Buffer.concat(chunks).toString("utf8").trim();
+  return body ? JSON.parse(body) : {};
+}
+
+function writeJsonResponse(res: ServerResponse, result: unknown) {
+  const statusCode =
+    typeof result === "object" &&
+    result !== null &&
+    "ok" in result &&
+    result.ok === false
+      ? 400
+      : 200;
+
+  res.statusCode = statusCode;
+  res.end(JSON.stringify(result));
+}
+
+function toViteErrorResponse(error: unknown) {
+  return {
+    ok: false,
+    error: {
+      code: error instanceof SyntaxError ? "INVALID_ARGUMENT" : "UNKNOWN_ERROR",
+      message:
+        error instanceof SyntaxError
+          ? "Request body must be valid JSON"
+          : "Unexpected middleware error"
+    }
+  };
 }
 
 export async function managerEntries(
