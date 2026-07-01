@@ -9,6 +9,7 @@ import {
   PreviewCanvas,
   requestMimicryEndpoint,
   resolvePanelStatus,
+  resolveParameterMetadataWarning,
   savePreviewModePreference,
   StatusSummary
 } from "../../src/panel/MimicryPanel.js";
@@ -99,6 +100,46 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Advanced");
     expect(html).toContain("Preview mode");
     expect(html).toContain("<details");
+  });
+
+  it("treats story parameters as read-only helper metadata", () => {
+    expect(
+      resolveParameterMetadataWarning({
+        previewParameters: {
+          figmaUrl: "https://www.figma.com/design/file?node-id=1-2",
+          nodeId: "1:2"
+        }
+      })
+    ).toContain("registry mapping is still required");
+    expect(
+      resolveParameterMetadataWarning({
+        mapping,
+        previewParameters: {
+          figmaUrl: "https://www.figma.com/design/other?node-id=3-4",
+          nodeId: "3:4"
+        }
+      })
+    ).toContain("Registry remains the source of truth");
+    expect(resolvePanelStatus({})).toBe("not-linked");
+  });
+
+  it("renders story parameter metadata without replacing registry mapping", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(MimicryPanel, {
+        storyId: mapping.storyId,
+        previewParameters: {
+          figmaUrl: "https://www.figma.com/design/other?node-id=3-4",
+          nodeId: "3:4",
+          threshold: 94,
+          note: "candidate baseline"
+        }
+      })
+    );
+
+    expect(html).toContain("Story parameters");
+    expect(html).toContain("candidate baseline");
+    expect(html).toContain("registry mapping is still required");
+    expect(html).toContain("not-linked");
   });
 
   it("builds asset endpoint URLs for preview images", () => {

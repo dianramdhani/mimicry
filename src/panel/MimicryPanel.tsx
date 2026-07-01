@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 
+import type { MimicryPreviewParameters } from "../preview.js";
 import type {
   CompareResult,
   PanelState,
@@ -12,6 +13,7 @@ export interface MimicryPanelProps {
   storyId?: string;
   active?: boolean;
   initialState?: Partial<PanelState>;
+  previewParameters?: MimicryPreviewParameters;
 }
 
 interface StatusPayload {
@@ -138,6 +140,31 @@ export function buildAssetUrl(assetPath: string | undefined) {
   return assetPath
     ? `/mimicry/asset?path=${encodeURIComponent(assetPath)}`
     : undefined;
+}
+
+export function resolveParameterMetadataWarning(input: {
+  mapping?: StoryFigmaMapping;
+  previewParameters?: MimicryPreviewParameters;
+}) {
+  const parameters = input.previewParameters;
+
+  if (!parameters || parameters.disabled) {
+    return undefined;
+  }
+
+  if (!input.mapping) {
+    return "Story parameters include Mimicry metadata, but registry mapping is still required.";
+  }
+
+  if (
+    (parameters.figmaUrl && parameters.figmaUrl !== input.mapping.figmaUrl) ||
+    (parameters.nodeId && parameters.nodeId !== input.mapping.nodeId) ||
+    (parameters.fileKey && parameters.fileKey !== input.mapping.fileKey)
+  ) {
+    return "Story parameters differ from registry mapping. Registry remains the source of truth.";
+  }
+
+  return undefined;
 }
 
 export function PreviewCanvas({
@@ -355,7 +382,8 @@ export function LinkForm({
 export function MimicryPanel({
   storyId,
   active = true,
-  initialState
+  initialState,
+  previewParameters
 }: MimicryPanelProps) {
   const [mapping, setMapping] = useState<StoryFigmaMapping | undefined>(
     initialState?.mapping
@@ -434,6 +462,10 @@ export function MimicryPanel({
     compareResult,
     missingCache,
     error
+  });
+  const parameterWarning = resolveParameterMetadataWarning({
+    mapping,
+    previewParameters
   });
 
   return (
@@ -590,6 +622,40 @@ export function MimicryPanel({
             value={heatmapOpacity}
           />
         </label>
+        {previewParameters ? (
+          <section aria-label="Mimicry story parameter metadata">
+            <strong>Story parameters</strong>
+            <dl style={styles.metadataList}>
+              {previewParameters.figmaUrl ? (
+                <>
+                  <dt>Figma URL</dt>
+                  <dd>{previewParameters.figmaUrl}</dd>
+                </>
+              ) : null}
+              {previewParameters.nodeId ? (
+                <>
+                  <dt>Node ID</dt>
+                  <dd>{previewParameters.nodeId}</dd>
+                </>
+              ) : null}
+              {previewParameters.threshold !== undefined ? (
+                <>
+                  <dt>Threshold</dt>
+                  <dd>{previewParameters.threshold}</dd>
+                </>
+              ) : null}
+              {previewParameters.note ? (
+                <>
+                  <dt>Note</dt>
+                  <dd>{previewParameters.note}</dd>
+                </>
+              ) : null}
+            </dl>
+            {parameterWarning ? (
+              <p style={styles.warning}>{parameterWarning}</p>
+            ) : null}
+          </section>
+        ) : null}
       </details>
     </section>
   );
@@ -690,6 +756,12 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#555",
     margin: "6px 0 0"
   },
+  metadataList: {
+    display: "grid",
+    gap: "4px",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    margin: "8px 0 0"
+  },
   overlayImage: {
     inset: 0,
     position: "absolute"
@@ -741,5 +813,9 @@ const styles: Record<string, React.CSSProperties> = {
   title: {
     fontSize: "16px",
     margin: 0
+  },
+  warning: {
+    color: "#9a6700",
+    margin: "8px 0 0"
   }
 };

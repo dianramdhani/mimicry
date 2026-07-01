@@ -7,6 +7,10 @@ import {
 import React from "react";
 
 import { MimicryPanel } from "./panel/MimicryPanel.js";
+import {
+  getMimicryPreviewParameters,
+  type MimicryStoryParameters
+} from "./preview.js";
 
 export const addonId = "storybook-addon-mimicry";
 export const addonPanelId = `${addonId}/panel`;
@@ -16,6 +20,7 @@ interface StorybookUrlApi {
   getUrlState(): {
     storyId?: string;
   };
+  getParameters?(storyId: string): MimicryStoryParameters | undefined;
 }
 
 interface StorybookStateLike {
@@ -29,12 +34,26 @@ export function getActiveStoryId(
   return state.storyId ?? api.getUrlState().storyId;
 }
 
+export function getActiveMimicryParameters(
+  api: StorybookUrlApi,
+  storyId: string | undefined
+) {
+  return storyId
+    ? getMimicryPreviewParameters(api.getParameters?.(storyId))
+    : undefined;
+}
+
 function MimicryManagerPanel({ active }: { active: boolean }) {
   const api = useStorybookApi() as StorybookUrlApi;
   const state = useStorybookState() as StorybookStateLike;
   const storyId = getActiveStoryId(api, state);
+  const previewParameters = getActiveMimicryParameters(api, storyId);
 
-  return React.createElement(MimicryPanel, { active, storyId });
+  return React.createElement(MimicryPanel, {
+    active,
+    previewParameters,
+    storyId
+  });
 }
 
 export function registerMimicryManagerPanel() {

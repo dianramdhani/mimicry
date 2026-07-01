@@ -45,4 +45,28 @@ describe("manager registration", () => {
     ).toBe("components-button--primary");
     expect(getActiveStoryId(api, {})).toBe("components-card--default");
   });
+
+  it("reads active story Mimicry parameters from Storybook API", async () => {
+    const { getActiveMimicryParameters } = await import("../../src/manager.js");
+    const api = {
+      getUrlState: () => ({ storyId: "components-button--primary" }),
+      getParameters: (storyId: string) => ({
+        mimicry: {
+          storyId,
+          figmaUrl: "https://www.figma.com/design/file?node-id=1-2",
+          nodeId: "1:2"
+        }
+      })
+    };
+
+    expect(
+      getActiveMimicryParameters(api, "components-button--primary")
+    ).toEqual(
+      expect.objectContaining({
+        figmaUrl: "https://www.figma.com/design/file?node-id=1-2",
+        nodeId: "1:2"
+      })
+    );
+    expect(getActiveMimicryParameters(api, undefined)).toBeUndefined();
+  });
 });
