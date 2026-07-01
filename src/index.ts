@@ -41,6 +41,14 @@ export type { ScreenshotOptions } from "./core/screenshot.js";
 export { ScreenshotService } from "./core/screenshot.js";
 export { SyncService } from "./core/sync.js";
 export type {
+  MimicryPreviewParameters,
+  MimicryStoryParameters
+} from "./preview.js";
+export {
+  defineMimicryParameters,
+  getMimicryPreviewParameters
+} from "./preview.js";
+export type {
   CliOutput,
   CompareAllResult,
   CompareResult,
