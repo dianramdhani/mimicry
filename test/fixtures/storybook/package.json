@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "storybook": "storybook dev --no-open",
+    "storybook": "storybook dev -p 39255 --no-open",
     "build-storybook": "storybook build",
     "mimicry": "node --import=dotenv/config ../../../bin/mimicry.js"
   },

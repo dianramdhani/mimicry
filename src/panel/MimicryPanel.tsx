@@ -95,20 +95,14 @@ export function resolvePanelStatus(input: {
   missingCache?: boolean;
   error?: string;
 }): PanelStatus {
-  if (input.error) {
-    return "error";
-  }
-  if (!input.mapping) {
-    return "not-linked";
-  }
-  if (input.compareResult) {
+  if (input.error) return "error";
+  if (!input.mapping) return "not-linked";
+  if (input.compareResult)
     return input.compareResult.passed || input.compareResult.status === "passed"
       ? "compared-passed"
       : "compared-failed";
-  }
-  if (input.missingCache || !input.mapping.figmaImagePath) {
+  if (input.missingCache || !input.mapping.figmaImagePath)
     return "missing-cache";
-  }
   return "cached";
 }
 
@@ -129,9 +123,8 @@ export async function requestMimicryEndpoint<T>(
     error?: { message: string };
   };
 
-  if (!response.ok || !payload.ok || payload.data === undefined) {
+  if (!response.ok || !payload.ok || payload.data === undefined)
     throw new Error(payload.error?.message ?? "Mimicry request failed");
-  }
 
   return payload.data;
 }
@@ -143,16 +136,14 @@ export function buildAssetUrl(assetPath: string | undefined) {
 }
 
 export function useAssetUrl(assetPath: string | undefined): string | undefined {
-  const initialUrl = buildAssetUrl(assetPath);
-  const [dataUrl, setDataUrl] = useState<string | undefined>(initialUrl);
+  const [dataUrl, setDataUrl] = useState<string | undefined>(() =>
+    typeof window === "undefined" ? buildAssetUrl(assetPath) : undefined
+  );
 
   useEffect(() => {
-    const nextUrl = buildAssetUrl(assetPath);
-    setDataUrl(nextUrl);
+    setDataUrl(undefined);
 
-    if (!assetPath) {
-      return;
-    }
+    if (!assetPath) return;
 
     let active = true;
 
@@ -160,12 +151,11 @@ export function useAssetUrl(assetPath: string | undefined): string | undefined {
       `/mimicry/asset?path=${encodeURIComponent(assetPath)}`
     )
       .then((data) => {
-        if (active) {
-          setDataUrl(`data:image/png;base64,${data.contentBase64}`);
-        }
+        if (active) setDataUrl(`data:image/png;base64,${data.contentBase64}`);
       })
       .catch((error) => {
         console.error("Failed to load mimicry asset:", error);
+        if (active) setDataUrl(undefined);
       });
 
     return () => {
@@ -182,22 +172,15 @@ export function resolveParameterMetadataWarning(input: {
 }) {
   const parameters = input.previewParameters;
 
-  if (!parameters || parameters.disabled) {
-    return undefined;
-  }
-
-  if (!input.mapping) {
+  if (!parameters || parameters.disabled) return undefined;
+  if (!input.mapping)
     return "Story parameters include Mimicry metadata, but registry mapping is still required.";
-  }
-
   if (
     (parameters.figmaUrl && parameters.figmaUrl !== input.mapping.figmaUrl) ||
     (parameters.nodeId && parameters.nodeId !== input.mapping.nodeId) ||
     (parameters.fileKey && parameters.fileKey !== input.mapping.fileKey)
-  ) {
+  )
     return "Story parameters differ from registry mapping. Registry remains the source of truth.";
-  }
-
   return undefined;
 }
 
@@ -216,6 +199,16 @@ export function PreviewCanvas({
   overlayOpacity?: number;
   heatmapOpacity?: number;
 }) {
+  const compareOnlyModes: PreviewMode[] = [
+    "diff",
+    "heatmap",
+    "slider",
+    "overlay"
+  ];
+  // ponytail: fallback — these modes need compareResult; show side-by-side until Compare is run
+  const effectiveMode =
+    compareOnlyModes.includes(mode) && !compareResult ? "side-by-side" : mode;
+
   const figmaUrl = useAssetUrl(
     compareResult?.figmaImage ?? mapping?.figmaImagePath
   );
@@ -228,7 +221,7 @@ export function PreviewCanvas({
     transform: `scale(${zoom})`
   };
 
-  if (mode === "diff") {
+  if (effectiveMode === "diff") {
     return (
       <section aria-label="Mimicry preview canvas" style={styles.canvas}>
         {diffUrl ? (
@@ -240,7 +233,7 @@ export function PreviewCanvas({
     );
   }
 
-  if (mode === "heatmap") {
+  if (effectiveMode === "heatmap") {
     return (
       <section aria-label="Mimicry preview canvas" style={styles.canvas}>
         {storyUrl && heatmapUrl ? (
@@ -263,7 +256,7 @@ export function PreviewCanvas({
     );
   }
 
-  if (mode === "overlay") {
+  if (effectiveMode === "overlay") {
     return (
       <section aria-label="Mimicry preview canvas" style={styles.canvas}>
         {storyUrl && figmaUrl ? (
@@ -286,7 +279,7 @@ export function PreviewCanvas({
     );
   }
 
-  if (mode === "slider") {
+  if (effectiveMode === "slider") {
     return (
       <section aria-label="Mimicry preview canvas" style={styles.canvas}>
         {storyUrl && figmaUrl ? (
@@ -321,7 +314,13 @@ export function PreviewCanvas({
               <figcaption style={styles.caption}>Story</figcaption>
             </figure>
           ) : (
-            <PreviewEmptyState label="Story screenshot is not available." />
+            <PreviewEmptyState
+              label={
+                compareResult
+                  ? "Story screenshot is not available."
+                  : "Run Compare to generate story screenshot."
+              }
+            />
           )}
         </div>
       ) : (
@@ -487,9 +486,7 @@ export function MimicryPanel({
     savePreviewModePreference(mode);
   }
 
-  if (!active) {
-    return null;
-  }
+  if (!active) return null;
 
   const status = resolvePanelStatus({
     mapping,
@@ -521,16 +518,25 @@ export function MimicryPanel({
         disabled={loading}
         onSubmit={(figmaUrl) =>
           void runAction(async () => {
-            const result = await requestMimicryEndpoint<LinkPayload>(
-              "/mimicry/link",
+            await requestMimicryEndpoint<LinkPayload>("/mimicry/link", {
+              body: JSON.stringify({ storyId, figmaUrl, force: true }),
+              method: "POST"
+            });
+            const syncResult = await requestMimicryEndpoint<SyncPayload>(
+              "/mimicry/sync",
               {
-                body: JSON.stringify({ storyId, figmaUrl, force: true }),
+                body: JSON.stringify({ storyId }),
                 method: "POST"
               }
             );
-            setMapping(result.mapping);
+            const synced = syncResult.results.find(
+              (item) => item.storyId === storyId
+            );
+            if (synced?.mapping) {
+              setMapping(synced.mapping);
+              setMissingCache(false);
+            }
             setCompareResult(undefined);
-            setMissingCache(!result.synced);
           })
         }
         storyId={storyId}
@@ -797,11 +803,14 @@ const styles: Record<string, React.CSSProperties> = {
     margin: "8px 0 0"
   },
   overlayImage: {
-    inset: 0,
-    position: "absolute"
+    height: "100%",
+    left: 0,
+    position: "absolute",
+    top: 0,
+    width: "100%"
   },
   overlayStage: {
-    display: "grid",
+    display: "inline-grid",
     placeItems: "center",
     position: "relative"
   },
@@ -829,7 +838,7 @@ const styles: Record<string, React.CSSProperties> = {
     width: "50%"
   },
   sliderStage: {
-    display: "grid",
+    display: "inline-grid",
     placeItems: "center",
     position: "relative"
   },

@@ -281,10 +281,18 @@ export async function createMimicryEndpointHandlers({
             'Query parameter "path" is required'
           );
         }
-        const safePath = resolveSafeAssetPath(
-          path.resolve(projectRoot, config.cacheDir),
-          requestedPath
-        );
+        const absCache = path.resolve(projectRoot, config.cacheDir);
+        // figmaImagePath in registry is relative to projectRoot (e.g. ".mimicry/cache/story/figma.png")
+        // resolveSafeAssetPath expects path relative to cacheDir (e.g. "story/figma.png")
+        // Strip the cacheDir prefix when present so both formats are accepted.
+        const normalizedCacheDir = path.normalize(config.cacheDir + path.sep);
+        const normalizedRequested = path.normalize(requestedPath);
+        const normalizedPath = normalizedRequested.startsWith(
+          normalizedCacheDir
+        )
+          ? normalizedRequested.slice(normalizedCacheDir.length)
+          : normalizedRequested;
+        const safePath = resolveSafeAssetPath(absCache, normalizedPath);
         const content = await fs.readFile(safePath);
         return {
           ok: true,

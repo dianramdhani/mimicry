@@ -18,11 +18,11 @@ export default defineConfig({
     "playwright",
     "playwright-core",
     "jiti",
-    "pixelmatch",
     "react",
     "react/jsx-runtime",
     "react-dom",
     "react-dom/client",
     "@storybook/manager-api"
-  ]
+  ],
+  noExternal: ["pixelmatch"]
 });
