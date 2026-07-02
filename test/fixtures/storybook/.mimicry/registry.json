@@ -12,13 +12,15 @@
       "figmaWidth": 800,
       "figmaHeight": 880,
       "nodeName": "FAQ Section",
-      "threshold": 44,
+      "threshold": 46,
       "lastCompare": {
-        "comparedAt": "2026-07-02T06:36:30.504Z",
-        "status": "passed",
+        "comparedAt": "2026-07-02T08:46:01.517Z",
+        "status": "failed",
         "similarity": 44.74,
-        "passed": true,
-        "threshold": 44
+        "passed": false,
+        "threshold": 46,
+        "totalPixels": 704000,
+        "diffPixels": 389022
       }
     }
   }

@@ -34,7 +34,7 @@ describe("manager registration", () => {
     );
   });
 
-  it("prefers Storybook state story id and falls back to URL state", async () => {
+  it("prefers URL story id and falls back to Storybook state", async () => {
     const { getActiveStoryId } = await import("../../src/manager.js");
     const api = {
       getUrlState: () => ({ storyId: "components-card--default" })
@@ -42,8 +42,18 @@ describe("manager registration", () => {
 
     expect(
       getActiveStoryId(api, { storyId: "components-button--primary" })
-    ).toBe("components-button--primary");
+    ).toBe("components-card--default");
     expect(getActiveStoryId(api, {})).toBe("components-card--default");
+  });
+
+  it("falls back to the current story data when URL and state are empty", async () => {
+    const { getActiveStoryId } = await import("../../src/manager.js");
+    const api = {
+      getUrlState: () => ({}),
+      getCurrentStoryData: () => ({ id: "components-button--primary" })
+    };
+
+    expect(getActiveStoryId(api, {})).toBe("components-button--primary");
   });
 
   it("reads active story Mimicry parameters from Storybook API", async () => {

@@ -145,6 +145,20 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain('value="44"');
   });
 
+  it("prefills the figma url input from the registry mapping", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(MimicryPanel, {
+        storyId: mapping.storyId,
+        initialState: {
+          mapping: cachedMapping
+        }
+      })
+    );
+
+    expect(html).toContain('aria-label="Figma URL"');
+    expect(html).toContain(`value="${cachedMapping.figmaUrl}"`);
+  });
+
   it("treats story parameters as read-only helper metadata", () => {
     expect(
       resolveParameterMetadataWarning({

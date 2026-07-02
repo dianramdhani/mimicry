@@ -533,13 +533,21 @@ export function StatusSummary({
 export function LinkForm({
   storyId,
   disabled,
+  initialFigmaUrl,
   onSubmit
 }: {
   storyId?: string;
   disabled?: boolean;
+  initialFigmaUrl?: string;
   onSubmit(figmaUrl: string): void;
 }) {
-  const [figmaUrl, setFigmaUrl] = useState("");
+  const [figmaUrl, setFigmaUrl] = useState(initialFigmaUrl ?? "");
+
+  useEffect(() => {
+    if (!figmaUrl && initialFigmaUrl) {
+      setFigmaUrl(initialFigmaUrl);
+    }
+  }, [figmaUrl, initialFigmaUrl]);
 
   return (
     <form
@@ -678,6 +686,7 @@ export function MimicryPanel({
 
       <LinkForm
         disabled={loading}
+        initialFigmaUrl={mapping?.figmaUrl}
         onSubmit={(figmaUrl) =>
           void runAction(async () => {
             await requestMimicryEndpoint<LinkPayload>("/mimicry/link", {

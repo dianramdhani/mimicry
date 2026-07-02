@@ -16,10 +16,15 @@ export const addonId = "storybook-addon-mimicry";
 export const addonPanelId = `${addonId}/panel`;
 export const addonPanelTitle = "Mimicry";
 
+type StorybookCurrentStoryData = {
+  id?: string;
+};
+
 interface StorybookUrlApi {
   getUrlState(): {
     storyId?: string;
   };
+  getCurrentStoryData?(): StorybookCurrentStoryData | undefined;
   getParameters?(storyId: string): MimicryStoryParameters | undefined;
 }
 
@@ -31,7 +36,11 @@ export function getActiveStoryId(
   api: StorybookUrlApi,
   state: StorybookStateLike
 ) {
-  return state.storyId ?? api.getUrlState().storyId;
+  return (
+    api.getUrlState().storyId ??
+    state.storyId ??
+    api.getCurrentStoryData?.()?.id
+  );
 }
 
 export function getActiveMimicryParameters(
