@@ -64,7 +64,7 @@ export default config;
 
 ### 2. Define Story Parameters (Optional)
 
-You can define metadata parameters inside your stories (e.g. for default thresholds or specific node notes):
+You can define metadata parameters inside your stories. The `threshold` value becomes the default compare threshold for that story, and the panel UI starts from it:
 
 ```tsx
 import type { Meta, StoryObj } from "@storybook/react";
@@ -130,6 +130,8 @@ Mimicry operates with a local configuration directory:
    - Captures a high-fidelity screenshot of the rendered component.
    - Normalizes image sizes and compares the screenshot against the local Figma cache.
    - Computes structural similarity, producing a similarity percentage, visual differences, and heatmap outputs.
+   - Uses a similarity threshold of `98%` by default unless overridden by story parameters, the panel UI, or `--threshold`.
+   - When you compare from the panel, the chosen threshold is written back to the registry so later CLI compare runs reuse it.
 
 ---
 
@@ -175,7 +177,7 @@ npx mimicry compare --story-id "components-button--static"
 
 - `--all`: Run comparisons for all registered stories.
 - `--storybook-url <url>`: Override default Storybook URL (default: `http://localhost:6006`).
-- `--threshold <number>`: Override minimum similarity percentage threshold (e.g. `95`).
+- `--threshold <number>`: Override the similarity threshold for this run. Default: `98` unless a story parameter or the panel UI sets a different value first.
 - `--strict-cache`: Fail early if any cached assets are missing.
 - `--out <path>`: Write JSON comparison results to file.
 

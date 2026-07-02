@@ -132,6 +132,60 @@ describe("endpoint handlers", () => {
     });
   });
 
+  it("persists compare threshold to the registry when provided", async () => {
+    const updateStory = vi.fn().mockResolvedValue({ storyId: "story-1" });
+    const handlers = await buildHandlers({
+      registryService: {
+        read: vi.fn().mockResolvedValue({
+          version: 1,
+          stories: {
+            "story-1": {
+              storyId: "story-1",
+              figmaUrl: "https://www.figma.com/file/abc/Example?node-id=1:2",
+              fileKey: "abc",
+              nodeId: "1:2"
+            }
+          }
+        }),
+        linkStory: vi.fn(),
+        listStories: vi.fn(),
+        getStory: vi.fn(),
+        updateStory
+      } as unknown as Parameters<
+        typeof createMimicryEndpointHandlers
+      >[0]["registryService"],
+      compareService: {
+        compareStory: vi.fn().mockResolvedValue({
+          storyId: "story-1",
+          status: "failed",
+          source: "cache",
+          similarity: 44.74,
+          threshold: 44
+        }),
+        compareAll: vi.fn()
+      } as unknown as Parameters<
+        typeof createMimicryEndpointHandlers
+      >[0]["compareService"]
+    });
+
+    const result = await handlers.postCompare({
+      storyId: "story-1",
+      threshold: 44,
+      storybookUrl: "http://localhost:6006"
+    });
+
+    expect(updateStory).toHaveBeenCalledWith("story-1", { threshold: 44 });
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        ok: true,
+        result: {
+          threshold: 44
+        }
+      }
+    });
+  });
+
   it("returns cached compare result in status when storyId is provided and cache exists", async () => {
     const mockCompareResult = {
       storyId: "story-1",
@@ -143,7 +197,9 @@ describe("endpoint handlers", () => {
         getCachedCompare: vi.fn().mockResolvedValue(mockCompareResult),
         compareStory: vi.fn(),
         compareAll: vi.fn()
-      } as Parameters<typeof createMimicryEndpointHandlers>[0]["compareService"]
+      } as unknown as Parameters<
+        typeof createMimicryEndpointHandlers
+      >[0]["compareService"]
     });
 
     const result = await handlers.getStatus({ storyId: "story-1" });

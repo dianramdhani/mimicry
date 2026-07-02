@@ -12,7 +12,12 @@ import {
   vi
 } from "vitest";
 
-import { formatError, getExitCode, runCli } from "../../src/cli.js";
+import {
+  formatCompareSummary,
+  formatError,
+  getExitCode,
+  runCli
+} from "../../src/cli.js";
 import { MimicryError } from "../../src/core/errors.js";
 import { pngFixtures } from "../fixtures/png/index.js";
 
@@ -358,6 +363,25 @@ describe("CLI Foundation", () => {
 
     expect(code).toBe(1);
     expect(logSpy.mock.calls).toHaveLength(1);
+  });
+
+  it("formats compare summary with exact similarity and threshold", () => {
+    expect(
+      formatCompareSummary({
+        storyId: "story-1",
+        status: "failed",
+        source: "cache",
+        similarity: 44.74,
+        threshold: 44
+      })
+    ).toBe(
+      [
+        "Status: failed",
+        "Similarity: 44.74%",
+        "Threshold: 44%",
+        "Gap: 0.74%"
+      ].join("\n")
+    );
   });
 
   it("doctor --json returns non-zero on failing setup", async () => {

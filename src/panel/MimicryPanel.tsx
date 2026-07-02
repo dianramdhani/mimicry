@@ -478,21 +478,53 @@ export function StatusSummary({
   compareResult?: CompareResult;
   error?: string;
 }) {
+  const compareGap =
+    compareResult?.similarity !== undefined &&
+    compareResult?.threshold !== undefined
+      ? Math.abs(compareResult.similarity - compareResult.threshold)
+      : undefined;
+
   return (
     <section aria-label="Mimicry status" style={styles.summary}>
       <div style={styles.statusRow}>
         <strong>{statusLabels[status]}</strong>
-        <span style={styles.badge}>{status}</span>
+        <span style={{ ...styles.badge, ...badgeStyles[status] }}>
+          {badgeLabels[status]}
+        </span>
       </div>
-      <p style={styles.muted}>
-        {storyId ? `Story: ${storyId}` : "No active story selected."}
-      </p>
-      {mapping ? (
-        <p style={styles.muted}>Figma node: {mapping.nodeId}</p>
-      ) : null}
-      {compareResult?.similarity !== undefined ? (
-        <p style={styles.muted}>Similarity: {compareResult.similarity}%</p>
-      ) : null}
+      <div style={styles.summaryDetails}>
+        <div style={styles.summaryField}>
+          <span style={styles.summaryLabel}>Story</span>
+          <span style={styles.summaryValue}>
+            {storyId ?? "No active story selected."}
+          </span>
+        </div>
+        {mapping ? (
+          <div style={styles.summaryField}>
+            <span style={styles.summaryLabel}>Figma node</span>
+            <span style={styles.summaryValue}>{mapping.nodeId}</span>
+          </div>
+        ) : null}
+        {compareResult?.similarity !== undefined ? (
+          <div style={styles.summaryField}>
+            <span style={styles.summaryLabel}>Similarity</span>
+            <span style={styles.summaryValue}>{compareResult.similarity}%</span>
+          </div>
+        ) : null}
+        {compareResult?.threshold !== undefined ? (
+          <div style={styles.summaryField}>
+            <span style={styles.summaryLabel}>Threshold</span>
+            <span style={styles.summaryValue}>{compareResult.threshold}%</span>
+          </div>
+        ) : null}
+        {compareGap !== undefined ? (
+          <p style={styles.summaryNote}>
+            {compareResult?.status === "passed"
+              ? `Above threshold by ${compareGap.toFixed(2)}%`
+              : `Below threshold by ${compareGap.toFixed(2)}%`}
+          </p>
+        ) : null}
+      </div>
       {error ? <p style={styles.error}>{error}</p> : null}
     </section>
   );
@@ -551,6 +583,12 @@ export function MimicryPanel({
   const [compareResult, setCompareResult] = useState<CompareResult | undefined>(
     initialState?.compareResult
   );
+  const [compareThreshold, setCompareThreshold] = useState<number>(
+    initialState?.mapping?.threshold ??
+      previewParameters?.threshold ??
+      initialState?.compareResult?.threshold ??
+      98
+  );
   const [missingCache, setMissingCache] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialState?.loading));
   const [error, setError] = useState<string | undefined>(initialState?.error);
@@ -566,6 +604,12 @@ export function MimicryPanel({
     }
     void refreshPanelState(storyId);
   }, [active, storyId]);
+
+  useEffect(() => {
+    setCompareThreshold(
+      (current) => mapping?.threshold ?? previewParameters?.threshold ?? current
+    );
+  }, [mapping?.threshold, previewParameters?.threshold]);
 
   async function refreshPanelState(currentStoryId: string) {
     setLoading(true);
@@ -692,7 +736,10 @@ export function MimicryPanel({
               const result = await requestMimicryEndpoint<ComparePayload>(
                 "/mimicry/compare",
                 {
-                  body: JSON.stringify({ storyId }),
+                  body: JSON.stringify({
+                    storyId,
+                    threshold: compareThreshold
+                  }),
                   method: "POST"
                 }
               );
@@ -728,6 +775,21 @@ export function MimicryPanel({
               </option>
             ))}
           </select>
+        </label>
+        <label style={styles.label}>
+          Compare threshold
+          <input
+            aria-label="Compare threshold"
+            max={100}
+            min={0}
+            onChange={(event) =>
+              setCompareThreshold(Number(event.currentTarget.value))
+            }
+            step={0.1}
+            style={styles.input}
+            type="number"
+            value={compareThreshold}
+          />
         </label>
         {previewParameters ? (
           <section aria-label="Mimicry story parameter metadata">
@@ -774,8 +836,56 @@ const statusLabels: Record<PanelStatus, string> = {
   "missing-cache": "Linked, missing cache",
   cached: "Cached",
   "compared-passed": "Compared, passed",
-  "compared-failed": "Compared, failed",
+  "compared-failed": "Compared, below threshold",
   error: "Error"
+};
+
+const badgeLabels: Record<PanelStatus, string> = {
+  "not-linked": "Not linked",
+  linked: "Linked",
+  "missing-cache": "Missing cache",
+  cached: "Cached",
+  "compared-passed": "Passed",
+  "compared-failed": "Below threshold",
+  error: "Error"
+};
+
+const badgeStyles: Record<PanelStatus, React.CSSProperties> = {
+  "not-linked": {
+    background: "#f3f4f6",
+    border: "1px solid #d1d5db",
+    color: "#374151"
+  },
+  linked: {
+    background: "#f3f4f6",
+    border: "1px solid #d1d5db",
+    color: "#374151"
+  },
+  "missing-cache": {
+    background: "#fffbeb",
+    border: "1px solid #fcd34d",
+    color: "#92400e"
+  },
+  cached: {
+    background: "#f3f4f6",
+    border: "1px solid #d1d5db",
+    color: "#374151"
+  },
+  "compared-passed": {
+    background: "#ecfdf3",
+    border: "1px solid #86efac",
+    color: "#166534"
+  },
+  "compared-failed": {
+    background: "#fff7ed",
+    border: "1px solid #fdba74",
+    color: "#9a3412"
+  },
+  error: {
+    background: "#fef2f2",
+    border: "1px solid #fca5a5",
+    color: "#b42318"
+  }
 };
 
 function getLocalStorage() {
@@ -798,10 +908,11 @@ const styles: Record<string, React.CSSProperties> = {
     paddingTop: "12px"
   },
   badge: {
-    background: "#eef2f7",
-    borderRadius: "4px",
+    borderRadius: "999px",
+    border: "1px solid transparent",
     fontSize: "12px",
-    padding: "2px 6px"
+    fontWeight: 600,
+    padding: "2px 8px"
   },
   canvas: {
     border: "1px solid #ddd",
@@ -860,8 +971,41 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "12px"
   },
   muted: {
-    color: "#555",
+    color: "#374151",
     margin: "6px 0 0"
+  },
+  summaryDetails: {
+    display: "grid",
+    gap: "8px",
+    marginTop: "12px"
+  },
+  summaryField: {
+    background: "#f8fafc",
+    border: "1px solid #e5e7eb",
+    borderRadius: "8px",
+    display: "grid",
+    gap: "2px",
+    padding: "8px 10px"
+  },
+  summaryLabel: {
+    color: "#6b7280",
+    fontSize: "11px",
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase"
+  },
+  summaryNote: {
+    color: "#374151",
+    fontSize: "12px",
+    fontWeight: 600,
+    margin: "2px 0 0"
+  },
+  summaryValue: {
+    color: "#111827",
+    fontSize: "13px",
+    fontWeight: 600,
+    lineHeight: 1.4,
+    wordBreak: "break-word"
   },
   metadataList: {
     display: "grid",

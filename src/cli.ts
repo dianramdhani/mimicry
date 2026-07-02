@@ -93,6 +93,25 @@ function printJson<T>(value: CliOutput<T>) {
   console.log(JSON.stringify(value, null, 2));
 }
 
+export function formatCompareSummary(result: CompareResult) {
+  const similarityText =
+    result.similarity !== undefined ? `${result.similarity}%` : "unknown";
+  const thresholdText =
+    result.threshold !== undefined ? `${result.threshold}%` : "unknown";
+  const statusText = result.status === "passed" ? "passed" : "failed";
+  const gapText =
+    result.similarity !== undefined && result.threshold !== undefined
+      ? `${Math.abs(result.similarity - result.threshold).toFixed(2)}%`
+      : "unknown";
+
+  return [
+    `Status: ${statusText}`,
+    `Similarity: ${similarityText}`,
+    `Threshold: ${thresholdText}`,
+    `Gap: ${gapText}`
+  ].join("\n");
+}
+
 async function handleLinkCommand(
   storyId: string,
   figmaUrl: string,
@@ -282,13 +301,16 @@ async function handleCompareCommand(
 
   const singleResult = result as CompareResult;
   const isPassing = singleResult.status === "passed";
+  const compareSummary = formatCompareSummary(singleResult);
 
   return {
     ok: isPassing,
     payload: singleResult,
     failureMessage: isPassing
       ? undefined
-      : singleResult.error || "Compare failed."
+      : singleResult.error
+        ? `${singleResult.error}\n${compareSummary}`
+        : `Compare failed.\n${compareSummary}`
   };
 }
 
@@ -485,7 +507,9 @@ export async function runCli(argv: string[] = []): Promise<number> {
         process.stdout.write(
           options.all
             ? `Compared ${(result.payload as CompareAllResult).total} stories.\n`
-            : `Compared story "${options.storyId}".\n`
+            : `Compared story "${options.storyId}".\n${formatCompareSummary(
+                result.payload as CompareResult
+              )}\n`
         );
       }
 

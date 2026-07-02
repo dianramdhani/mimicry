@@ -222,6 +222,31 @@ describe("CompareService Integration", () => {
     expect(result.figmaSize).toEqual({ width: 200, height: 50 });
     expect(result.storySize).toEqual({ width: 200, height: 50 });
 
+    const persistedRegistry = JSON.parse(
+      await fs.readFile(registryPath, "utf-8")
+    ) as {
+      stories: Record<
+        string,
+        {
+          threshold?: number;
+          lastCompare?: {
+            comparedAt: string;
+            status: string;
+            similarity?: number;
+            passed?: boolean;
+            threshold?: number;
+          };
+        }
+      >;
+    };
+    expect(persistedRegistry.stories[storyId].threshold).toBe(98);
+    expect(persistedRegistry.stories[storyId].lastCompare).toMatchObject({
+      status: "passed",
+      similarity: 100,
+      passed: true,
+      threshold: 98
+    });
+
     const diffPath = cacheService.getDiffImagePath(storyId);
     const heatmapPath = cacheService.getHeatmapImagePath(storyId);
     await expect(fs.access(diffPath)).resolves.not.toThrow();

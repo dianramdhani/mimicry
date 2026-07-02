@@ -18,6 +18,18 @@ export interface StoryFigmaMapping {
   figmaWidth?: number;
   figmaHeight?: number;
   threshold?: number;
+  lastCompare?: CompareSnapshot;
+}
+
+export interface CompareSnapshot {
+  comparedAt: string;
+  status: "passed" | "failed" | "missing-cache" | "error";
+  similarity?: number;
+  passed?: boolean;
+  threshold?: number;
+  totalPixels?: number;
+  diffPixels?: number;
+  error?: string;
 }
 
 export interface MimicryRegistry {

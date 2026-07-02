@@ -33,6 +33,11 @@ export class CompareService {
     }
 
     const strictCache = this.config.strictCache ?? false;
+    const threshold = resolveThreshold({
+      cliThreshold: options?.threshold,
+      story: mapping,
+      config: this.config
+    });
 
     if (strictCache) {
       try {
@@ -40,22 +45,26 @@ export class CompareService {
       } catch (err) {
         const code = err instanceof MimicryError ? err.code : undefined;
         const isMissing = code?.startsWith("MISSING_CACHE");
-        return {
+        const result: CompareResult = {
           storyId,
           status: isMissing ? "missing-cache" : "error",
           source: "cache",
           error: err instanceof Error ? err.message : String(err)
         };
+        await this.persistCompareState(storyId, result, threshold);
+        return result;
       }
     } else {
       const hasFigma = await this.cacheService.hasFigmaImage(storyId);
       if (!hasFigma) {
-        return {
+        const result: CompareResult = {
           storyId,
           status: "missing-cache",
           source: "cache",
           error: `Figma cache is missing for story "${storyId}".`
         };
+        await this.persistCompareState(storyId, result, threshold);
+        return result;
       }
     }
 
@@ -78,13 +87,6 @@ export class CompareService {
         storybookUrl: options?.storybookUrl
       });
 
-      // Resolve threshold
-      const threshold = resolveThreshold({
-        cliThreshold: options?.threshold,
-        story: mapping,
-        config: this.config
-      });
-
       // Normalize size
       const comparisonMode = this.config.comparisonMode ?? "strict-size";
       await normalizeImageSize(figmaPngPath, storyPngPath, comparisonMode);
@@ -104,12 +106,12 @@ export class CompareService {
 
       // Determine pass/fail
       const passed = diffResult.similarity >= threshold;
-      const status = passed ? "passed" : "failed";
+      const status: CompareResult["status"] = passed ? "passed" : "failed";
 
       const figmaSize = await inspectPng(figmaPngPath);
       const storySize = await inspectPng(storyPngPath);
 
-      return {
+      const result: CompareResult = {
         storyId,
         status,
         passed,
@@ -125,13 +127,17 @@ export class CompareService {
         figmaSize,
         storySize
       };
+      await this.persistCompareState(storyId, result, threshold);
+      return result;
     } catch (error) {
-      return {
+      const result: CompareResult = {
         storyId,
         status: "error",
         source: "cache",
         error: error instanceof Error ? error.message : String(error)
       };
+      await this.persistCompareState(storyId, result, threshold);
+      return result;
     }
   }
 
@@ -227,6 +233,30 @@ export class CompareService {
       };
     } catch {
       return undefined;
+    }
+  }
+
+  private async persistCompareState(
+    storyId: string,
+    result: CompareResult,
+    threshold?: number
+  ) {
+    try {
+      await this.registryService.updateStory(storyId, {
+        threshold,
+        lastCompare: {
+          comparedAt: new Date().toISOString(),
+          status: result.status,
+          similarity: result.similarity,
+          passed: result.passed,
+          threshold: result.threshold ?? threshold,
+          totalPixels: result.totalPixels,
+          diffPixels: result.diffPixels,
+          error: result.error
+        }
+      });
+    } catch {
+      // ponytail: registry persistence should not break compare output
     }
   }
 }

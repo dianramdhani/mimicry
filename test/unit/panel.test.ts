@@ -36,6 +36,7 @@ const passedCompare: CompareResult = {
   source: "cache",
   passed: true,
   similarity: 99.5,
+  threshold: 98,
   figmaImage: "components-button--primary/figma.png",
   storyImage: "components-button--primary/story.png",
   diffImage: "components-button--primary/diff.png",
@@ -80,7 +81,34 @@ describe("MimicryPanel UI", () => {
 
     expect(html).toContain("Compared, passed");
     expect(html).toContain("components-button--primary");
-    expect(html).toContain("Similarity: 99.5%");
+    expect(html).toContain(">Similarity<");
+    expect(html).toContain("99.5%");
+    expect(html).toContain(">Threshold<");
+    expect(html).toContain("98%");
+  });
+
+  it("renders compared-failed as below-threshold with clearer context", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(StatusSummary, {
+        status: "compared-failed",
+        storyId: mapping.storyId,
+        mapping: cachedMapping,
+        compareResult: {
+          ...passedCompare,
+          passed: false,
+          status: "failed",
+          similarity: 44.74,
+          threshold: 94
+        }
+      })
+    );
+
+    expect(html).toContain("Compared, below threshold");
+    expect(html).toContain("Below threshold");
+    expect(html).toContain(">Similarity<");
+    expect(html).toContain("44.74%");
+    expect(html).toContain(">Threshold<");
+    expect(html).toContain("94%");
   });
 
   it("renders link, sync, compare, and controls directly", () => {
@@ -101,6 +129,20 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Zoom");
     expect(html).not.toContain("Advanced");
     expect(html).not.toContain("<details");
+  });
+
+  it("initializes compare threshold from the registry mapping", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(MimicryPanel, {
+        storyId: mapping.storyId,
+        initialState: {
+          mapping: { ...cachedMapping, threshold: 44 }
+        }
+      })
+    );
+
+    expect(html).toContain('aria-label="Compare threshold"');
+    expect(html).toContain('value="44"');
   });
 
   it("treats story parameters as read-only helper metadata", () => {
@@ -140,7 +182,9 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Story parameters");
     expect(html).toContain("candidate baseline");
     expect(html).toContain("registry mapping is still required");
-    expect(html).toContain("not-linked");
+    expect(html).toContain("Not linked");
+    expect(html).toContain("Compare threshold");
+    expect(html).toContain('value="94"');
   });
 
   it("builds asset endpoint URLs for preview images", () => {

@@ -242,6 +242,10 @@ export async function createMimicryEndpointHandlers({
           );
         }
 
+        if (storyId && threshold !== undefined) {
+          await registryService.updateStory(storyId, { threshold });
+        }
+
         const result = all
           ? await compareService.compareAll({ threshold, storybookUrl })
           : await compareService.compareStory(storyId as string, {
