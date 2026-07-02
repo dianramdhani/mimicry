@@ -2,6 +2,35 @@
 
 This package follows the repository rules defined in `AGENTS.md`.
 
+## Architecture
+
+`storybook-addon-mimicry` is split into four runtime layers plus shared core logic:
+
+- `src/core/` contains the reusable engine: config loading, registry access, Figma client, screenshot capture, diffing, heatmap generation, cache handling, and error normalization.
+- `src/server/` exposes the Storybook middleware surface. In this repository, that responsibility is implemented from `src/preset.ts`, which wires the REST handlers, loads config, and keeps `FIGMA_TOKEN` server-side.
+- `src/manager.tsx` and `src/panel/` provide the Storybook addon UI. This layer reads Storybook state and preview parameters, then renders the panel. It must not call Figma APIs directly.
+- `src/cli.ts` provides the standalone `mimicry` command line interface. It orchestrates registry, cache, sync, compare, and doctor flows by calling into `src/core/`.
+
+The public entrypoint in `src/index.ts` re-exports the package surface from these layers so the package can stay usable as a standalone npm dependency.
+
+### Runtime Flow
+
+```mermaid
+graph TD
+    CLI["CLI Binary (bin/mimicry.js)"] --> CLI_Src["CLI Source (src/cli.ts)"]
+    CLI_Src --> Core["Shared Core (src/core/)"]
+    Panel["Addon Panel UI (src/manager.tsx)"] --> Server["Storybook Middleware (src/preset.ts)"]
+    Server --> Core
+```
+
+### Layer Rules
+
+- Keep browser-side code free of `FIGMA_TOKEN` and any direct Figma API access.
+- Keep shared logic in `src/core/` so both CLI and Storybook middleware can reuse it.
+- Keep UI code in `src/manager.tsx` and `src/panel/` focused on state and rendering.
+- Keep CLI behavior in `src/cli.ts` focused on command orchestration, not duplicated business logic.
+- Preserve the package as a publishable npm module: changes should keep the `src/index.ts` surface coherent.
+
 ## Scope
 
 - All changes are made directly within this repository.

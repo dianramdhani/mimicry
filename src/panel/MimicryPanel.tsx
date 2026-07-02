@@ -22,6 +22,7 @@ interface StatusPayload {
   cacheDir: string;
   storyCount: number;
   missingCache: string[];
+  compareResult?: CompareResult;
 }
 
 interface RegistryPayload {
@@ -184,21 +185,90 @@ export function resolveParameterMetadataWarning(input: {
   return undefined;
 }
 
+// Dedicated slider layout — intentionally separate from PreviewCanvas canvas styles.
+// Uses clip-path on the Figma image so no height/overflow tricks are needed.
+function SliderPreview({
+  figmaUrl,
+  storyUrl,
+  sliderPercentage,
+  onSliderChange
+}: {
+  figmaUrl?: string;
+  storyUrl?: string;
+  sliderPercentage: number;
+  onSliderChange: (v: number) => void;
+}) {
+  const [zoom, setZoom] = useState(defaultPreviewState.zoom);
+
+  if (!storyUrl || !figmaUrl) {
+    return (
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        <PreviewEmptyState label="Slider images are not available." />
+      </section>
+    );
+  }
+
+  // clip-path crops Figma from the right: inset(0 right% 0 0)
+  const rightClip = 100 - sliderPercentage;
+
+  return (
+    <div style={styles.sliderWrapper}>
+      {/* stage: story image flows to set natural height; Figma sits on top clipped */}
+      {/* ponytail: scale the whole stage so clip-path stays aligned with the divider */}
+      <div
+        style={{
+          ...styles.sliderStage,
+          transform: `scale(${zoom})`,
+          transformOrigin: "top center"
+        }}
+      >
+        <img
+          alt="Story screenshot"
+          src={storyUrl}
+          style={styles.sliderBaseImage}
+        />
+        <img
+          alt="Figma expected"
+          src={figmaUrl}
+          style={{
+            ...styles.sliderTopImage,
+            clipPath: `inset(0 ${rightClip}% 0 0)`
+          }}
+        />
+        <div
+          style={{ ...styles.sliderDivider, left: `${sliderPercentage}%` }}
+        />
+      </div>
+      <ZoomControl zoom={zoom} onZoomChange={setZoom} />
+      <label style={styles.label}>
+        Compare Slider
+        <input
+          aria-label="Compare slider position"
+          max={100}
+          min={0}
+          onChange={(e) => onSliderChange(Number(e.currentTarget.value))}
+          style={styles.sliderInput}
+          type="range"
+          value={sliderPercentage}
+        />
+      </label>
+    </div>
+  );
+}
+
 export function PreviewCanvas({
   mode,
   compareResult,
-  mapping,
-  zoom = defaultPreviewState.zoom,
-  overlayOpacity = defaultPreviewState.overlayOpacity,
-  heatmapOpacity = defaultPreviewState.heatmapOpacity
+  mapping
 }: {
   mode: PreviewMode;
   compareResult?: CompareResult;
   mapping?: StoryFigmaMapping;
-  zoom?: number;
-  overlayOpacity?: number;
-  heatmapOpacity?: number;
 }) {
+  const [sliderPercentage, setSliderPercentage] = useState(50);
+  const [zoom, setZoom] = useState(defaultPreviewState.zoom);
+  const [opacity, setOpacity] = useState(defaultPreviewState.overlayOpacity);
+
   const compareOnlyModes: PreviewMode[] = [
     "diff",
     "heatmap",
@@ -216,117 +286,174 @@ export function PreviewCanvas({
   const diffUrl = useAssetUrl(compareResult?.diffImage);
   const heatmapUrl = useAssetUrl(compareResult?.heatmapImage);
 
-  const imageStyle = {
-    ...styles.previewImage,
-    transform: `scale(${zoom})`
-  };
+  // ponytail: imageStyle is per-mode — zoom only applies to modes that render it
+  const imageStyle = { ...styles.previewImage, transform: `scale(${zoom})` };
 
   if (effectiveMode === "diff") {
     return (
-      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
-        {diffUrl ? (
-          <img alt="Visual diff" src={diffUrl} style={imageStyle} />
-        ) : (
-          <PreviewEmptyState label="Diff image is not available." />
-        )}
-      </section>
+      <div style={styles.modeWrapper}>
+        <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+          {diffUrl ? (
+            <img alt="Visual diff" src={diffUrl} style={imageStyle} />
+          ) : (
+            <PreviewEmptyState label="Diff image is not available." />
+          )}
+        </section>
+        <ZoomControl zoom={zoom} onZoomChange={setZoom} />
+      </div>
     );
   }
 
   if (effectiveMode === "heatmap") {
     return (
-      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
-        {storyUrl && heatmapUrl ? (
-          <div style={styles.overlayStage}>
-            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
-            <img
-              alt="Heatmap overlay"
-              src={heatmapUrl}
-              style={{
-                ...imageStyle,
-                ...styles.overlayImage,
-                opacity: heatmapOpacity
-              }}
-            />
-          </div>
-        ) : (
-          <PreviewEmptyState label="Heatmap image is not available." />
-        )}
-      </section>
+      <div style={styles.modeWrapper}>
+        <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+          {storyUrl && heatmapUrl ? (
+            <div style={styles.overlayStage}>
+              <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+              <img
+                alt="Heatmap overlay"
+                src={heatmapUrl}
+                style={{ ...imageStyle, ...styles.overlayImage, opacity }}
+              />
+            </div>
+          ) : (
+            <PreviewEmptyState label="Heatmap image is not available." />
+          )}
+        </section>
+        <ZoomControl zoom={zoom} onZoomChange={setZoom} />
+        <OpacityControl
+          label="Heatmap opacity"
+          opacity={opacity}
+          onOpacityChange={setOpacity}
+        />
+      </div>
     );
   }
 
   if (effectiveMode === "overlay") {
     return (
-      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
-        {storyUrl && figmaUrl ? (
-          <div style={styles.overlayStage}>
-            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
-            <img
-              alt="Figma overlay"
-              src={figmaUrl}
-              style={{
-                ...imageStyle,
-                ...styles.overlayImage,
-                opacity: overlayOpacity
-              }}
-            />
-          </div>
-        ) : (
-          <PreviewEmptyState label="Overlay images are not available." />
-        )}
-      </section>
+      <div style={styles.modeWrapper}>
+        <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+          {storyUrl && figmaUrl ? (
+            <div style={styles.overlayStage}>
+              <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+              <img
+                alt="Figma overlay"
+                src={figmaUrl}
+                style={{ ...imageStyle, ...styles.overlayImage, opacity }}
+              />
+            </div>
+          ) : (
+            <PreviewEmptyState label="Overlay images are not available." />
+          )}
+        </section>
+        <ZoomControl zoom={zoom} onZoomChange={setZoom} />
+        <OpacityControl
+          label="Overlay opacity"
+          opacity={opacity}
+          onOpacityChange={setOpacity}
+        />
+      </div>
     );
   }
 
   if (effectiveMode === "slider") {
     return (
-      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
-        {storyUrl && figmaUrl ? (
-          <div style={styles.sliderStage}>
-            <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
-            <div style={styles.sliderBefore}>
-              <img alt="Figma before" src={figmaUrl} style={imageStyle} />
-            </div>
-          </div>
-        ) : (
-          <PreviewEmptyState label="Slider images are not available." />
-        )}
-      </section>
+      <SliderPreview
+        figmaUrl={figmaUrl}
+        storyUrl={storyUrl}
+        sliderPercentage={sliderPercentage}
+        onSliderChange={setSliderPercentage}
+      />
     );
   }
 
+  // side-by-side (default)
   return (
-    <section aria-label="Mimicry preview canvas" style={styles.canvas}>
-      {figmaUrl || storyUrl ? (
-        <div style={styles.sideBySide}>
-          {figmaUrl ? (
-            <figure style={styles.figure}>
-              <img alt="Figma reference" src={figmaUrl} style={imageStyle} />
-              <figcaption style={styles.caption}>Figma</figcaption>
-            </figure>
-          ) : (
-            <PreviewEmptyState label="Figma image is not available." />
-          )}
-          {storyUrl ? (
-            <figure style={styles.figure}>
-              <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
-              <figcaption style={styles.caption}>Story</figcaption>
-            </figure>
-          ) : (
-            <PreviewEmptyState
-              label={
-                compareResult
-                  ? "Story screenshot is not available."
-                  : "Run Compare to generate story screenshot."
-              }
-            />
-          )}
-        </div>
-      ) : (
-        <PreviewEmptyState label="Preview images are not available." />
-      )}
-    </section>
+    <div style={styles.modeWrapper}>
+      <section aria-label="Mimicry preview canvas" style={styles.canvas}>
+        {figmaUrl || storyUrl ? (
+          <div style={styles.sideBySide}>
+            {figmaUrl ? (
+              <figure style={styles.figure}>
+                <img alt="Figma reference" src={figmaUrl} style={imageStyle} />
+                <figcaption style={styles.caption}>Figma</figcaption>
+              </figure>
+            ) : (
+              <PreviewEmptyState label="Figma image is not available." />
+            )}
+            {storyUrl ? (
+              <figure style={styles.figure}>
+                <img alt="Story screenshot" src={storyUrl} style={imageStyle} />
+                <figcaption style={styles.caption}>Story</figcaption>
+              </figure>
+            ) : (
+              <PreviewEmptyState
+                label={
+                  compareResult
+                    ? "Story screenshot is not available."
+                    : "Run Compare to generate story screenshot."
+                }
+              />
+            )}
+          </div>
+        ) : (
+          <PreviewEmptyState label="Preview images are not available." />
+        )}
+      </section>
+      <ZoomControl zoom={zoom} onZoomChange={setZoom} />
+    </div>
+  );
+}
+
+function ZoomControl({
+  zoom,
+  onZoomChange
+}: {
+  zoom: number;
+  onZoomChange: (v: number) => void;
+}) {
+  return (
+    <label style={styles.label}>
+      Zoom
+      <input
+        aria-label="Preview zoom"
+        max={2}
+        min={0.5}
+        onChange={(e) => onZoomChange(Number(e.currentTarget.value))}
+        step={0.1}
+        style={styles.input}
+        type="range"
+        value={zoom}
+      />
+    </label>
+  );
+}
+
+function OpacityControl({
+  label,
+  opacity,
+  onOpacityChange
+}: {
+  label: string;
+  opacity: number;
+  onOpacityChange: (v: number) => void;
+}) {
+  return (
+    <label style={styles.label}>
+      {label}
+      <input
+        aria-label="Opacity"
+        max={1}
+        min={0}
+        onChange={(e) => onOpacityChange(Number(e.currentTarget.value))}
+        step={0.05}
+        style={styles.input}
+        type="range"
+        value={opacity}
+      />
+    </label>
   );
 }
 
@@ -427,22 +554,10 @@ export function MimicryPanel({
   const [missingCache, setMissingCache] = useState(false);
   const [loading, setLoading] = useState(Boolean(initialState?.loading));
   const [error, setError] = useState<string | undefined>(initialState?.error);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState<PreviewMode>(() =>
     initialState?.previewState?.mode
       ? initialState.previewState.mode
       : loadPreviewModePreference()
-  );
-  const [zoom, setZoom] = useState(
-    initialState?.previewState?.zoom ?? defaultPreviewState.zoom
-  );
-  const [overlayOpacity, setOverlayOpacity] = useState(
-    initialState?.previewState?.overlayOpacity ??
-      defaultPreviewState.overlayOpacity
-  );
-  const [heatmapOpacity, setHeatmapOpacity] = useState(
-    initialState?.previewState?.heatmapOpacity ??
-      defaultPreviewState.heatmapOpacity
   );
 
   useEffect(() => {
@@ -458,10 +573,13 @@ export function MimicryPanel({
     try {
       const [registry, status] = await Promise.all([
         requestMimicryEndpoint<RegistryPayload>("/mimicry/registry"),
-        requestMimicryEndpoint<StatusPayload>("/mimicry/status")
+        requestMimicryEndpoint<StatusPayload>(
+          `/mimicry/status?storyId=${encodeURIComponent(currentStoryId)}`
+        )
       ]);
       setMapping(registry.registry.stories[currentStoryId]);
       setMissingCache(status.missingCache.includes(currentStoryId));
+      setCompareResult(status.compareResult);
     } catch (refreshError) {
       setError(toPanelError(refreshError));
     } finally {
@@ -589,19 +707,11 @@ export function MimicryPanel({
 
       <PreviewCanvas
         compareResult={compareResult}
-        heatmapOpacity={heatmapOpacity}
         mapping={mapping}
         mode={previewMode}
-        overlayOpacity={overlayOpacity}
-        zoom={zoom}
       />
 
-      <details
-        onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
-        open={advancedOpen}
-        style={styles.advanced}
-      >
-        <summary>Advanced</summary>
+      <div style={styles.advanced}>
         <label style={styles.label}>
           Preview mode
           <select
@@ -618,49 +728,6 @@ export function MimicryPanel({
               </option>
             ))}
           </select>
-        </label>
-        <label style={styles.label}>
-          Zoom
-          <input
-            aria-label="Preview zoom"
-            max={2}
-            min={0.5}
-            onChange={(event) => setZoom(Number(event.currentTarget.value))}
-            step={0.1}
-            style={styles.input}
-            type="range"
-            value={zoom}
-          />
-        </label>
-        <label style={styles.label}>
-          Overlay opacity
-          <input
-            aria-label="Overlay opacity"
-            max={1}
-            min={0}
-            onChange={(event) =>
-              setOverlayOpacity(Number(event.currentTarget.value))
-            }
-            step={0.05}
-            style={styles.input}
-            type="range"
-            value={overlayOpacity}
-          />
-        </label>
-        <label style={styles.label}>
-          Heatmap opacity
-          <input
-            aria-label="Heatmap opacity"
-            max={1}
-            min={0}
-            onChange={(event) =>
-              setHeatmapOpacity(Number(event.currentTarget.value))
-            }
-            step={0.05}
-            style={styles.input}
-            type="range"
-            value={heatmapOpacity}
-          />
         </label>
         {previewParameters ? (
           <section aria-label="Mimicry story parameter metadata">
@@ -696,7 +763,7 @@ export function MimicryPanel({
             ) : null}
           </section>
         ) : null}
-      </details>
+      </div>
     </section>
   );
 }
@@ -826,21 +893,58 @@ const styles: Record<string, React.CSSProperties> = {
     maxWidth: "100%",
     transformOrigin: "center"
   },
+  modeWrapper: {
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "8px",
+    marginTop: "16px"
+  },
   sideBySide: {
     display: "grid",
     gap: "12px",
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))"
   },
-  sliderBefore: {
-    inset: 0,
+  // slider-specific styles — isolated from the shared canvas layout
+  sliderWrapper: {
+    border: "1px solid #ddd",
+    borderRadius: "6px",
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "12px",
+    marginTop: "16px",
     overflow: "hidden",
-    position: "absolute",
-    width: "50%"
+    padding: "12px"
   },
   sliderStage: {
-    display: "inline-grid",
-    placeItems: "center",
-    position: "relative"
+    position: "relative" as const,
+    width: "100%"
+  },
+  sliderBaseImage: {
+    display: "block",
+    height: "auto",
+    width: "100%"
+  },
+  sliderTopImage: {
+    display: "block",
+    height: "100%",
+    left: 0,
+    position: "absolute" as const,
+    top: 0,
+    width: "100%"
+  },
+  sliderDivider: {
+    borderLeft: "2px solid #0052cc",
+    bottom: 0,
+    position: "absolute" as const,
+    top: 0,
+    transform: "translateX(-50%)",
+    zIndex: 10
+  },
+  sliderInput: {
+    boxSizing: "border-box" as const,
+    marginTop: "4px",
+    padding: "6px 8px",
+    width: "100%"
   },
   statusRow: {
     alignItems: "center",

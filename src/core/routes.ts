@@ -21,7 +21,9 @@ export interface MimicryResponseLike {
 }
 
 export interface MimicryEndpointHandlers {
-  getStatus(): Promise<unknown>;
+  getStatus(
+    query?: Record<string, string | string[] | undefined>
+  ): Promise<unknown>;
   postLink(input: unknown): Promise<unknown>;
   postSync(input: unknown): Promise<unknown>;
   postCompare(input: unknown): Promise<unknown>;
@@ -118,7 +120,7 @@ export async function createMimicryEndpointHandlers({
   projectRoot
 }: CreateEndpointHandlersOptions): Promise<MimicryEndpointHandlers> {
   return {
-    async getStatus() {
+    async getStatus(query?: Record<string, string | string[] | undefined>) {
       const registry = await registryService.read();
       const stories = Object.values(registry.stories);
       const missingCache = await Promise.all(
@@ -132,6 +134,11 @@ export async function createMimicryEndpointHandlers({
         })
       );
 
+      const storyId = query ? getSingleQueryValue(query.storyId) : undefined;
+      const compareResult = storyId
+        ? await compareService.getCachedCompare(storyId)
+        : undefined;
+
       return {
         ok: true,
         data: {
@@ -141,7 +148,8 @@ export async function createMimicryEndpointHandlers({
           storyCount: stories.length,
           missingCache: missingCache.filter((storyId): storyId is string =>
             Boolean(storyId)
-          )
+          ),
+          compareResult
         }
       };
     },
@@ -235,9 +243,10 @@ export async function createMimicryEndpointHandlers({
         }
 
         const result = all
-          ? await compareService.compareAll({ threshold })
+          ? await compareService.compareAll({ threshold, storybookUrl })
           : await compareService.compareStory(storyId as string, {
-              threshold
+              threshold,
+              storybookUrl
             });
 
         if (

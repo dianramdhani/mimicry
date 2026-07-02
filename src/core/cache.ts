@@ -81,6 +81,16 @@ export class CacheService {
     }
   }
 
+  async hasStoryImage(storyId: string): Promise<boolean> {
+    const storyPath = this.getStoryImagePath(storyId);
+    try {
+      await fs.access(storyPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async validateStrictCache(mapping: StoryFigmaMapping): Promise<void> {
     if (!mapping.figmaImagePath) {
       throw new MimicryError(

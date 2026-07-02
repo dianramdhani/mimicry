@@ -30,10 +30,14 @@ export class ScreenshotService {
 
   async captureStory(
     storyId: string,
-    options?: { viewport?: { width: number; height: number } }
+    options?: {
+      viewport?: { width: number; height: number };
+      storybookUrl?: string;
+    }
   ): Promise<string> {
     // Build Storybook iframe URL
-    const url = `${this.storybookUrl.replace(/\/$/, "")}/iframe.html?id=${storyId}&viewMode=story`;
+    const baseUrl = options?.storybookUrl || this.storybookUrl;
+    const url = `${baseUrl.replace(/\/$/, "")}/iframe.html?id=${storyId}&viewMode=story`;
 
     let browser;
     try {
@@ -63,7 +67,7 @@ export class ScreenshotService {
       } catch (gotoErr) {
         throw new MimicryError(
           "STORYBOOK_NOT_REACHABLE",
-          `Storybook is not reachable at ${this.storybookUrl}. Please ensure Storybook is running. Detail: ${gotoErr instanceof Error ? gotoErr.message : String(gotoErr)}`
+          `Storybook is not reachable at ${baseUrl}. Please ensure Storybook is running. Detail: ${gotoErr instanceof Error ? gotoErr.message : String(gotoErr)}`
         );
       }
 

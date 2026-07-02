@@ -83,7 +83,7 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Similarity: 99.5%");
   });
 
-  it("renders link, sync, compare, and advanced controls", () => {
+  it("renders link, sync, compare, and controls directly", () => {
     const html = renderToStaticMarkup(
       React.createElement(MimicryPanel, {
         storyId: mapping.storyId,
@@ -97,9 +97,10 @@ describe("MimicryPanel UI", () => {
     expect(html).toContain("Figma URL");
     expect(html).toContain("Sync");
     expect(html).toContain("Compare");
-    expect(html).toContain("Advanced");
     expect(html).toContain("Preview mode");
-    expect(html).toContain("<details");
+    expect(html).toContain("Zoom");
+    expect(html).not.toContain("Advanced");
+    expect(html).not.toContain("<details");
   });
 
   it("treats story parameters as read-only helper metadata", () => {
@@ -168,8 +169,7 @@ describe("MimicryPanel UI", () => {
     const overlay = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
         mode: "overlay",
-        compareResult: passedCompare,
-        overlayOpacity: 0.4
+        compareResult: passedCompare
       })
     );
     const slider = renderToStaticMarkup(
@@ -180,8 +180,13 @@ describe("MimicryPanel UI", () => {
     );
 
     expect(overlay).toContain("Figma overlay");
-    expect(overlay).toContain("opacity:0.4");
-    expect(slider).toContain("Figma before");
+    expect(overlay).toContain("opacity:0.5"); // default overlayOpacity
+    expect(overlay).toContain("Overlay opacity"); // opacity control rendered inline
+    expect(slider).toContain("Story screenshot");
+    expect(slider).toContain("Figma expected");
+    expect(slider).toContain("clip-path");
+    expect(slider).toContain("Compare slider position");
+    expect(slider).toContain("Preview zoom");
   });
 
   it("renders diff and heatmap modes with empty states for missing assets", () => {
@@ -194,8 +199,7 @@ describe("MimicryPanel UI", () => {
     const heatmap = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
         mode: "heatmap",
-        compareResult: passedCompare,
-        heatmapOpacity: 0.75
+        compareResult: passedCompare
       })
     );
     const missingDiff = renderToStaticMarkup(
@@ -206,8 +210,10 @@ describe("MimicryPanel UI", () => {
     );
 
     expect(diff).toContain("Visual diff");
+    expect(diff).toContain("Preview zoom"); // zoom control rendered inline
     expect(heatmap).toContain("Heatmap overlay");
-    expect(heatmap).toContain("opacity:0.75");
+    expect(heatmap).toContain("opacity:0.5"); // default heatmapOpacity
+    expect(heatmap).toContain("Heatmap opacity"); // opacity control rendered inline
     expect(missingDiff).toContain("Diff image is not available.");
   });
 

@@ -131,4 +131,28 @@ describe("endpoint handlers", () => {
       }
     });
   });
+
+  it("returns cached compare result in status when storyId is provided and cache exists", async () => {
+    const mockCompareResult = {
+      storyId: "story-1",
+      status: "passed",
+      source: "cache"
+    };
+    const handlers = await buildHandlers({
+      compareService: {
+        getCachedCompare: vi.fn().mockResolvedValue(mockCompareResult),
+        compareStory: vi.fn(),
+        compareAll: vi.fn()
+      } as Parameters<typeof createMimicryEndpointHandlers>[0]["compareService"]
+    });
+
+    const result = await handlers.getStatus({ storyId: "story-1" });
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        ok: true,
+        compareResult: mockCompareResult
+      }
+    });
+  });
 });
