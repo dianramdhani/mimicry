@@ -6,7 +6,7 @@
       "figmaUrl": "https://www.figma.com/design/28lxGZvJioI5AvuIg8G1K9/-SENTRI----Landing-Page?node-id=1219-11419&m=dev",
       "fileKey": "28lxGZvJioI5AvuIg8G1K9",
       "nodeId": "1219:11419",
-      "lastSyncedAt": "2026-07-02T06:36:30.504Z",
+      "lastSyncedAt": "2026-07-02T10:09:23.671Z",
       "figmaImagePath": ".mimicry/cache/components-aboutsection--static/figma.png",
       "figmaImageHash": "sha256:91752bf5edebdda021c79685c37c11e67065ec63c59bda7e057472401e468939",
       "figmaWidth": 800,
@@ -14,7 +14,7 @@
       "nodeName": "FAQ Section",
       "threshold": 46,
       "lastCompare": {
-        "comparedAt": "2026-07-02T08:46:01.517Z",
+        "comparedAt": "2026-07-02T10:09:15.811Z",
         "status": "failed",
         "similarity": 44.74,
         "passed": false,

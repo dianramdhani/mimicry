@@ -13,6 +13,7 @@ import {
   savePreviewModePreference,
   StatusSummary
 } from "../../src/panel/MimicryPanel.js";
+import type { MimicryPreviewParameters } from "../../src/preview.js";
 import type {
   CompareResult,
   StoryFigmaMapping
@@ -131,20 +132,6 @@ describe("MimicryPanel UI", () => {
     expect(html).not.toContain("<details");
   });
 
-  it("initializes compare threshold from the registry mapping", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(MimicryPanel, {
-        storyId: mapping.storyId,
-        initialState: {
-          mapping: { ...cachedMapping, threshold: 44 }
-        }
-      })
-    );
-
-    expect(html).toContain('aria-label="Compare threshold"');
-    expect(html).toContain('value="44"');
-  });
-
   it("prefills the figma url input from the registry mapping", () => {
     const html = renderToStaticMarkup(
       React.createElement(MimicryPanel, {
@@ -157,6 +144,23 @@ describe("MimicryPanel UI", () => {
 
     expect(html).toContain('aria-label="Figma URL"');
     expect(html).toContain(`value="${cachedMapping.figmaUrl}"`);
+  });
+
+  it("shows compare threshold directly below the figma url input", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(MimicryPanel, {
+        storyId: mapping.storyId,
+        initialState: {
+          mapping: cachedMapping
+        },
+        previewParameters: {
+          threshold: 44
+        } satisfies MimicryPreviewParameters
+      })
+    );
+
+    expect(html).toContain('aria-label="Compare threshold"');
+    expect(html).toContain('value="44"');
   });
 
   it("treats story parameters as read-only helper metadata", () => {
@@ -180,27 +184,6 @@ describe("MimicryPanel UI", () => {
     expect(resolvePanelStatus({})).toBe("not-linked");
   });
 
-  it("renders story parameter metadata without replacing registry mapping", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(MimicryPanel, {
-        storyId: mapping.storyId,
-        previewParameters: {
-          figmaUrl: "https://www.figma.com/design/other?node-id=3-4",
-          nodeId: "3:4",
-          threshold: 94,
-          note: "candidate baseline"
-        }
-      })
-    );
-
-    expect(html).toContain("Story parameters");
-    expect(html).toContain("candidate baseline");
-    expect(html).toContain("registry mapping is still required");
-    expect(html).toContain("Not linked");
-    expect(html).toContain("Compare threshold");
-    expect(html).toContain('value="94"');
-  });
-
   it("builds asset endpoint URLs for preview images", () => {
     expect(buildAssetUrl("story/id/figma.png")).toBe(
       "/mimicry/asset?path=story%2Fid%2Ffigma.png"
@@ -211,9 +194,18 @@ describe("MimicryPanel UI", () => {
   it("renders side-by-side preview images through the asset endpoint", () => {
     const html = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        diffUrl: buildAssetUrl(passedCompare.diffImage),
+        figmaUrl: buildAssetUrl(passedCompare.figmaImage),
+        heatmapUrl: buildAssetUrl(passedCompare.heatmapImage),
         mode: "side-by-side",
-        mapping: cachedMapping,
-        compareResult: passedCompare
+        opacity: 0.5,
+        compareResult: passedCompare,
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        storyUrl: buildAssetUrl(passedCompare.storyImage),
+        zoom: 1
       })
     );
 
@@ -226,14 +218,30 @@ describe("MimicryPanel UI", () => {
   it("renders overlay and slider preview modes", () => {
     const overlay = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        figmaUrl: buildAssetUrl(passedCompare.figmaImage),
         mode: "overlay",
-        compareResult: passedCompare
+        opacity: 0.5,
+        compareResult: passedCompare,
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        storyUrl: buildAssetUrl(passedCompare.storyImage),
+        zoom: 1
       })
     );
     const slider = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        figmaUrl: buildAssetUrl(passedCompare.figmaImage),
         mode: "slider",
-        compareResult: passedCompare
+        opacity: 0.5,
+        compareResult: passedCompare,
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        storyUrl: buildAssetUrl(passedCompare.storyImage),
+        zoom: 1
       })
     );
 
@@ -250,20 +258,43 @@ describe("MimicryPanel UI", () => {
   it("renders diff and heatmap modes with empty states for missing assets", () => {
     const diff = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        diffUrl: buildAssetUrl(passedCompare.diffImage),
         mode: "diff",
-        compareResult: passedCompare
+        opacity: 0.5,
+        compareResult: passedCompare,
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        zoom: 1
       })
     );
     const heatmap = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        heatmapUrl: buildAssetUrl(passedCompare.heatmapImage),
         mode: "heatmap",
-        compareResult: passedCompare
+        opacity: 0.5,
+        compareResult: passedCompare,
+        figmaUrl: buildAssetUrl(passedCompare.figmaImage),
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        storyUrl: buildAssetUrl(passedCompare.storyImage),
+        zoom: 1
       })
     );
     const missingDiff = renderToStaticMarkup(
       React.createElement(PreviewCanvas, {
+        diffUrl: undefined,
         mode: "diff",
-        compareResult: { ...passedCompare, diffImage: undefined }
+        opacity: 0.5,
+        compareResult: { ...passedCompare, diffImage: undefined },
+        onOpacityChange: () => undefined,
+        onSliderChange: () => undefined,
+        onZoomChange: () => undefined,
+        sliderPercentage: 50,
+        zoom: 1
       })
     );
 

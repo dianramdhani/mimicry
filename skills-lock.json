@@ -13,6 +13,12 @@
       "skillPath": ".agents/skills/check-storybook-addon-mimicry/SKILL.md",
       "computedHash": "b93ff5ab87adc7c1e3bb149645ee0aafe19fd39d1d6f92693f812e2d83e69162"
     },
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "4eabc66183767153e404b39d1b839b1c37f2d82d86f0a0d7e880a579d8d62336"
+    },
     "senior-architect": {
       "source": "borghei/claude-skills",
       "sourceType": "github",
