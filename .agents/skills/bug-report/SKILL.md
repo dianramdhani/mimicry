@@ -100,7 +100,7 @@ Jika tidak ada argumen yang diberikan, tanyakan deskripsi bug kepada pengguna se
 
 ## Fase 2C: Mode Verifikasi
 
-Baca `.kiro/qa/bugs/[BUG-ID].md`. Ekstrak langkah reproduksi dan hasil yang diharapkan.
+Baca `.kiro/bugs/[BUG-ID].md`. Ekstrak langkah reproduksi dan hasil yang diharapkan.
 
 1. **Jalankan ulang langkah reproduksi** — gunakan Grep/Glob untuk memeriksa apakah jalur kode penyebab utama masih ada seperti yang dijelaskan. Jika perbaikan telah menghapus atau mengubahnya, catat perubahan tersebut.
 2. **Jalankan pengujian terkait** — jika sistem bug memiliki file pengujian di `tests/`, jalankan melalui Bash dan laporkan hasil berhasil/gagal.
@@ -115,7 +115,7 @@ Hasilkan putusan verifikasi:
 
 Jika MCP Chrome DevTools tersedia, gunakan hasil E2E sebagai bukti utama untuk bug yang melibatkan browser. Catat URL, langkah yang dijalankan, dan observasi penting secara singkat di bagian bukti.
 
-Tanyakan: "Bolehkah saya memperbarui `.kiro/qa/bugs/[BUG-ID].md` untuk menyetel Status: Verified Fixed / Still Present / Cannot Verify?"
+Tanyakan: "Bolehkah saya memperbarui `.kiro/bugs/[BUG-ID].md` untuk menyetel Status: Verified Fixed / Still Present / Cannot Verify?"
 
 Jika MASIH ADA: buka kembali bug tersebut, atur Status kembali ke Terbuka (Open), dan sarankan untuk menjalankan ulang `/hotfix [BUG-ID]`.
 
@@ -123,7 +123,7 @@ Jika MASIH ADA: buka kembali bug tersebut, atur Status kembali ke Terbuka (Open)
 
 ## Fase 2D: Mode Penutupan (Close Mode)
 
-Baca `.kiro/qa/bugs/[BUG-ID].md`. Pastikan Status adalah `Verified Fixed` sebelum menutup. Jika status adalah hal lain, hentikan proses: "Bug [ID] harus berstatus Verified Fixed sebelum dapat ditutup. Jalankan `/bug-report verify [BUG-ID]` terlebih dahulu."
+Baca `.kiro/bugs/[BUG-ID].md`. Pastikan Status adalah `Verified Fixed` sebelum menutup. Jika status adalah hal lain, hentikan proses: "Bug [ID] harus berstatus Verified Fixed sebelum dapat ditutup. Jalankan `/bug-report verify [BUG-ID]` terlebih dahulu."
 
 Tambahkan catatan penutupan ke file bug:
 
@@ -141,9 +141,9 @@ Tambahkan catatan penutupan ke file bug:
 
 Perbarui bidang `**Status**: Open` di bagian atas menjadi `**Status**: Closed`.
 
-Tanyakan: "Bolehkah saya memperbarui `.kiro/qa/bugs/[BUG-ID].md` untuk menandainya sebagai Ditutup (Closed)?"
+Tanyakan: "Bolehkah saya memperbarui `.kiro/bugs/[BUG-ID].md` untuk menandainya sebagai Ditutup (Closed)?"
 
-Setelah ditutup, periksa `.kiro/qa/bug-triage-*.md` — jika bug muncul dalam laporan triage terbuka, catat: "Bug [ID] dirujuk dalam laporan triage. Jalankan `/bug-triage` untuk memperbarui jumlah bug yang terbuka."
+Setelah ditutup, periksa `.kiro/bug-triage-*.md` — jika bug muncul dalam laporan triage terbuka, catat: "Bug [ID] dirujuk dalam laporan triage. Jalankan `/bug-triage` untuk memperbarui jumlah bug yang terbuka."
 
 ---
 
@@ -151,7 +151,7 @@ Setelah ditutup, periksa `.kiro/qa/bug-triage-*.md` — jika bug muncul dalam la
 
 Tampilkan laporan bug yang telah selesai kepada pengguna.
 
-Tanyakan: "Bolehkah saya menulis ini ke `.kiro/qa/bugs/BUG-[NNNN].md`?"
+Tanyakan: "Bolehkah saya menulis ini ke `.kiro/bugs/BUG-[NNNN].md`?"
 
 If ya, tulis file tersebut, buat direktori jika diperlukan. Putusan: **SELESAI (COMPLETE)** — laporan bug telah diajukan.
 

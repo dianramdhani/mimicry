@@ -1,6 +1,7 @@
 import { type ChildProcess, exec, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -14,8 +15,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 const binPath = path.resolve(repoRoot, "bin/mimicry.js");
 const fixtureDir = path.resolve(__dirname, "../fixtures/storybook");
-const fixtureCacheDir = path.resolve(fixtureDir, ".mimicry/cache");
-const fixtureRegistryFile = path.resolve(fixtureDir, ".mimicry/registry.json");
 
 function waitForUrl(url: string, timeoutMs = 25000): Promise<void> {
   const start = Date.now();
@@ -49,15 +48,25 @@ function waitForUrl(url: string, timeoutMs = 25000): Promise<void> {
 describe("CLI E2E tests", () => {
   let storybookProcess: ChildProcess;
   let mockFigmaServer: http.Server;
+  let fixtureWorkDir: string;
   const storybookPort = "6015";
   const figmaPort = 6016;
   const storybookUrl = `http://localhost:${storybookPort}`;
-  const figmaApiBaseUrl = `http://localhost:${figmaPort}`;
+  const figmaApiBaseUrl = `http://127.0.0.1:${figmaPort}`;
 
   beforeAll(async () => {
-    // 1. Clean up any existing files
-    await fs.rm(fixtureCacheDir, { recursive: true, force: true });
-    await fs.rm(fixtureRegistryFile, { force: true });
+    fixtureWorkDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "mimicry-cli-e2e-")
+    );
+    const workCacheDir = path.resolve(fixtureWorkDir, ".mimicry/cache");
+    const workRegistryFile = path.resolve(
+      fixtureWorkDir,
+      ".mimicry/registry.json"
+    );
+
+    // 1. Clean up any existing files in the isolated CLI workdir
+    await fs.rm(workCacheDir, { recursive: true, force: true });
+    await fs.rm(workRegistryFile, { force: true });
 
     // 2. Start Storybook dynamically on port 6015
     storybookProcess = spawn(
@@ -119,7 +128,7 @@ describe("CLI E2E tests", () => {
     });
 
     await new Promise<void>((resolve) => {
-      mockFigmaServer.listen(figmaPort, resolve);
+      mockFigmaServer.listen(figmaPort, "127.0.0.1", resolve);
     });
 
     try {
@@ -167,9 +176,9 @@ describe("CLI E2E tests", () => {
     if (mockFigmaServer) {
       mockFigmaServer.close();
     }
-    // Clean up E2E generated fixture files
-    await fs.rm(fixtureCacheDir, { recursive: true, force: true });
-    await fs.rm(fixtureRegistryFile, { force: true });
+    if (fixtureWorkDir) {
+      await fs.rm(fixtureWorkDir, { recursive: true, force: true });
+    }
   });
 
   it("should successfully execute link → sync → compare flow via CLI", async () => {
@@ -177,14 +186,17 @@ describe("CLI E2E tests", () => {
     const figmaUrl = "https://www.figma.com/design/FILE_KEY/name?node-id=1-2";
     const linkCmd = `node "${binPath}" link --story-id "components-button--static" --figma-url "${figmaUrl}"`;
     const { stdout: linkStdout } = await execPromise(linkCmd, {
-      cwd: fixtureDir
+      cwd: fixtureWorkDir
     });
     expect(linkStdout).toContain(
       'Linked story "components-button--static" to Figma.'
     );
 
     // Verify registry file is written correctly
-    const registryContent = await fs.readFile(fixtureRegistryFile, "utf-8");
+    const registryContent = await fs.readFile(
+      path.resolve(fixtureWorkDir, ".mimicry/registry.json"),
+      "utf-8"
+    );
     const registry = JSON.parse(registryContent);
     expect(registry.stories["components-button--static"]).toBeDefined();
     expect(registry.stories["components-button--static"].fileKey).toBe(
@@ -195,7 +207,7 @@ describe("CLI E2E tests", () => {
     // 2. Run "sync" command
     const syncCmd = `node "${binPath}" sync --story-id "components-button--static"`;
     const { stdout: syncStdout } = await execPromise(syncCmd, {
-      cwd: fixtureDir,
+      cwd: fixtureWorkDir,
       env: {
         ...process.env,
         FIGMA_TOKEN: "test-token",
@@ -206,7 +218,8 @@ describe("CLI E2E tests", () => {
 
     // Verify cache file was downloaded
     const figmaPngPath = path.resolve(
-      fixtureCacheDir,
+      fixtureWorkDir,
+      ".mimicry/cache",
       "components-button--static/figma.png"
     );
     await expect(fs.access(figmaPngPath)).resolves.not.toThrow();
@@ -221,7 +234,7 @@ describe("CLI E2E tests", () => {
       stderr?: string;
     } | null = null;
     try {
-      await execPromise(compareCmd, { cwd: fixtureDir });
+      await execPromise(compareCmd, { cwd: fixtureWorkDir });
     } catch (err) {
       compareError = err as { code?: number; stdout?: string; stderr?: string };
     }
@@ -234,7 +247,8 @@ describe("CLI E2E tests", () => {
 
     // Verify that story.png and diff.png (or metadata) are generated in the cache
     const storyPngPath = path.resolve(
-      fixtureCacheDir,
+      fixtureWorkDir,
+      ".mimicry/cache",
       "components-button--static/story.png"
     );
     await expect(fs.access(storyPngPath)).resolves.not.toThrow();
@@ -250,7 +264,7 @@ describe("CLI E2E tests", () => {
       stderr?: string;
     } | null = null;
     try {
-      await execPromise(compareAllCmd, { cwd: fixtureDir });
+      await execPromise(compareAllCmd, { cwd: fixtureWorkDir });
     } catch (err) {
       compareAllError = err as {
         code?: number;
