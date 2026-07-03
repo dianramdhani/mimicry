@@ -1,6 +1,11 @@
+import fsNative from "node:fs";
 import path from "node:path";
 
-import type { CompareAllResult, CompareResult } from "../types/index.js";
+import type {
+  CompareAllResult,
+  CompareResult,
+  IgnoreRegion
+} from "../types/index.js";
 import type { CacheService } from "./cache.js";
 import type { ResolvedMimicryConfig } from "./config.js";
 import { resolveThreshold } from "./config.js";
@@ -19,6 +24,27 @@ export class CompareService {
     private readonly screenshotService: ScreenshotService,
     private readonly config: ResolvedMimicryConfig
   ) {}
+
+  private loadIgnoreRegions(storyId: string): IgnoreRegion[] {
+    try {
+      const regionPath = path.join(
+        process.cwd(),
+        ".mimicry",
+        "ignore-regions",
+        `${storyId}.json`
+      );
+      if (fsNative.existsSync(regionPath)) {
+        const data = fsNative.readFileSync(regionPath, "utf-8");
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore errors parsing or reading
+    }
+    return [];
+  }
 
   async compareStory(
     storyId: string,
@@ -91,13 +117,17 @@ export class CompareService {
       const comparisonMode = this.config.comparisonMode ?? "strict-size";
       await normalizeImageSize(figmaPngPath, storyPngPath, comparisonMode);
 
+      // Load ignore regions
+      const ignoreRegions = this.loadIgnoreRegions(storyId);
+
       // Generate diff
       const diffResult = await computeDiff(
         figmaPngPath,
         storyPngPath,
         diffPngPath,
         {
-          threshold: 0.1
+          threshold: 0.1,
+          ignoreRegions
         }
       );
 
@@ -199,13 +229,16 @@ export class CompareService {
         config: this.config
       });
 
+      const ignoreRegions = this.loadIgnoreRegions(storyId);
+
       // ponytail: compute diff and inspect dimensions using fast local files
       const diffResult = await computeDiff(
         figmaPngPath,
         storyPngPath,
         diffPngPath,
         {
-          threshold: 0.1
+          threshold: 0.1,
+          ignoreRegions
         }
       );
 

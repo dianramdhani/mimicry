@@ -1,7 +1,9 @@
-import React from "react";
+import { addons } from "@storybook/manager-api";
+import React, { useEffect, useState } from "react";
 
 import type { MimicryPreviewParameters } from "../preview";
 import type { PanelState } from "../types/index";
+import { ComparisonModal } from "./ComparisonModal";
 import { usePanelState } from "./hooks/usePanelState";
 import { usePreviewState } from "./hooks/usePreviewState";
 import { LinkForm, PanelActions, PanelAdvancedControls } from "./LinkForm";
@@ -46,6 +48,32 @@ export function MimicryPanel({
     storyId
   });
   const preview = usePreviewState(initialState?.previewState);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [darkTheme, setDarkTheme] = useState(true);
+
+  // Sync state to preview overlay
+  useEffect(() => {
+    if (storyId) {
+      const channel = addons.getChannel();
+      const isOverlayActive = preview.previewMode === "overlay";
+      channel.emit("mimicry/overlay", {
+        storyId,
+        opacity: isOverlayActive ? preview.opacity : 0,
+        baselineUrl: isOverlayActive
+          ? buildAssetUrl(
+              panel.compareResult?.figmaImage ?? panel.mapping?.figmaImagePath
+            )
+          : null
+      });
+    }
+  }, [
+    storyId,
+    preview.previewMode,
+    preview.opacity,
+    panel.compareResult,
+    panel.mapping
+  ]);
 
   if (!active) return null;
 
@@ -107,6 +135,36 @@ export function MimicryPanel({
         sliderPercentage={preview.sliderPercentage}
         storyUrl={storyImageUrl}
         zoom={preview.zoom}
+      />
+      <div style={{ marginTop: "8px" }}>
+        <button
+          disabled={panel.loading || !storyId || !panel.mapping}
+          onClick={() => setIsModalOpen(true)}
+          type="button"
+          style={{ width: "100%", padding: "6px", cursor: "pointer" }}
+        >
+          Analyze / Fullscreen
+        </button>
+      </div>
+
+      <ComparisonModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        mode={preview.previewMode}
+        setMode={preview.setPreviewMode}
+        compareResult={panel.compareResult}
+        figmaUrl={figmaImageUrl}
+        storyUrl={storyImageUrl}
+        diffUrl={diffImageUrl}
+        heatmapUrl={heatmapImageUrl}
+        zoom={preview.zoom}
+        opacity={preview.opacity}
+        sliderPercentage={preview.sliderPercentage}
+        onZoomChange={preview.setZoom}
+        onOpacityChange={preview.setOpacity}
+        onSliderChange={preview.setSliderPercentage}
+        darkTheme={darkTheme}
+        onToggleTheme={() => setDarkTheme(!darkTheme)}
       />
     </section>
   );

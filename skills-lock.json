@@ -19,6 +19,18 @@
       "skillPath": "skills/frontend-design/SKILL.md",
       "computedHash": "4eabc66183767153e404b39d1b839b1c37f2d82d86f0a0d7e880a579d8d62336"
     },
+    "git-commit": {
+      "source": "github/awesome-copilot",
+      "sourceType": "github",
+      "skillPath": "skills/git-commit/SKILL.md",
+      "computedHash": "2607fc60629b82b257136dd2a7a373f0a4466c0b49df7746d845d59313c99b21"
+    },
+    "kiro-skill": {
+      "source": "feiskyer/claude-code-settings",
+      "sourceType": "github",
+      "skillPath": "skills/kiro-skill/SKILL.md",
+      "computedHash": "8122115eafa1da05d65e0c977b45d8ff407df59c065006f893de861d8ad43ebf"
+    },
     "senior-architect": {
       "source": "borghei/claude-skills",
       "sourceType": "github",

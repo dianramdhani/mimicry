@@ -70,4 +70,11 @@ describe("preview annotation", () => {
       process.env.FIGMA_TOKEN = originalToken;
     }
   });
+
+  it("exports decorators array", async () => {
+    const { decorators } = await import("../../src/preview.js");
+    expect(decorators).toBeDefined();
+    expect(Array.isArray(decorators)).toBe(true);
+    expect(decorators.length).toBe(2);
+  });
 });

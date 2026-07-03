@@ -150,3 +150,16 @@ export interface CliOutput<T> {
     message: string;
   };
 }
+
+export interface IgnoreRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface OverlayEventData {
+  storyId: string;
+  opacity: number;
+  baselineUrl: string | null;
+}

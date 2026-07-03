@@ -54,6 +54,46 @@ describe("Diff Service", () => {
     await expect(fs.access(tempDiffPath)).resolves.not.toThrow();
   });
 
+  it("ignores specified regions correctly", async () => {
+    // If we ignore the whole image, diff should be 0
+    const resultIgnoreAll = await computeDiff(
+      pngFixtures.mismatchBase.path,
+      pngFixtures.mismatchVariant.path,
+      tempDiffPath,
+      {
+        ignoreRegions: [{ x: 0, y: 0, width: 2, height: 2 }]
+      }
+    );
+
+    expect(resultIgnoreAll).toEqual({
+      diffPixels: 0,
+      totalPixels: 4,
+      mismatchPercentage: 0,
+      similarity: 100
+    });
+
+    // If we ignore only a 1x1 region that contains the mismatch, diff should also be 0
+    // Let's test with regions at different coordinates to find the mismatched pixel
+    let resolvedWithIgnore = false;
+    for (let x = 0; x < 2; x++) {
+      for (let y = 0; y < 2; y++) {
+        const res = await computeDiff(
+          pngFixtures.mismatchBase.path,
+          pngFixtures.mismatchVariant.path,
+          tempDiffPath,
+          {
+            ignoreRegions: [{ x, y, width: 1, height: 1 }]
+          }
+        );
+        if (res.diffPixels === 0) {
+          resolvedWithIgnore = true;
+          expect(res.similarity).toBe(100);
+        }
+      }
+    }
+    expect(resolvedWithIgnore).toBe(true);
+  });
+
   it("throws DIMENSION_MISMATCH if dimensions differ", async () => {
     await expect(
       computeDiff(

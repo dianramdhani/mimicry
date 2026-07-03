@@ -14,7 +14,9 @@
     "bin",
     "dist",
     "README.md",
-    ".env.example"
+    ".env.example",
+    "skills",
+    "scripts"
   ],
   "exports": {
     ".": {
@@ -65,7 +67,8 @@
     "test:e2e": "vitest run --dir test/e2e",
     "fixture:install": "npm install --prefix test/fixtures/storybook",
     "fixture:storybook": "npm run --prefix test/fixtures/storybook storybook",
-    "fixture:build-storybook": "npm run --prefix test/fixtures/storybook build-storybook"
+    "fixture:build-storybook": "npm run --prefix test/fixtures/storybook build-storybook",
+    "postinstall": "node ./scripts/postinstall.mjs"
   },
   "lint-staged": {
     "*.{json,md,yml,yaml}": [
@@ -91,6 +94,7 @@
     "@commitlint/config-conventional": "^21.1.0",
     "@eslint/js": "^10.0.1",
     "@storybook/manager-api": "^8.6.14",
+    "@storybook/preview-api": "^8.6.14",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
